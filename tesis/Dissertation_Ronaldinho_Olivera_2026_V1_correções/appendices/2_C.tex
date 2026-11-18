@@ -1,0 +1,57 @@
+\chapter{Resultados Complementares do Framework RFG}
+\label{ap:rfg}
+
+\section{Ablação do Número de Documentos no RFG}
+
+A Tabela~\ref{tab:apendice_rfg_k_concat} apresenta os resultados da recuperação convencional e do RFG para cada valor de $k$.
+
+
+\begin{table}[htbp]
+\caption{Resultados completos da ablação do número de documentos ($k$) no RFG com recuperador e gerador base, utilizando concatenação da consulta original com a expansão (valores multiplicados por 100). Os valores entre parênteses representam a variação absoluta em relação à recuperação convencional.}
+\label{tab:apendice_rfg_k_concat}
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llccc}
+\hline
+\textbf{Conjunto Adaptado} & \textbf{Config.} & \textbf{nDCG@10} & \textbf{MAP@10} & \textbf{Recall@10} \\ \hline
+
+\multirow{6}{*}{BioASQ-RAG-Resplit} 
+& Baseline & \cellcolor{resultbaseline}78,47 & \cellcolor{resultbaseline}61,45 & \cellcolor{resultbaseline}69,86 \\
+& $k=1$   & \cellcolor{resultloss}77,42 (-1,05) & \cellcolor{resultloss}60,97 (-0,48) & \cellcolor{resultloss}68,52 (-1,34) \\
+& $k=3$   & \cellcolor{resultloss}78,13 (-0,34) & \cellcolor{resultgain}61,91 (+0,47) & \cellcolor{resultloss}69,22 (-0,63) \\
+& $k=5$   & \cellcolor{resultgain}78,94 (+0,48) & \cellcolor{resultgain}62,50 (+1,06) & \cellcolor{resultgain}70,14 (+0,28) \\
+& $k=7$   & \cellcolor{resultgain}78,80 (+0,33) & \cellcolor{resultgain}62,48 (+1,03) & \cellcolor{resultgain}70,09 (+0,23) \\
+& $k=10$  & \cellcolor{resultloss}78,36 (-0,11) & \cellcolor{resultgain}61,92 (+0,47) & \cellcolor{resultgain}69,99 (+0,14) \\
+\hline
+
+\multirow{6}{*}{NarrativeQA-RAG} 
+& Baseline & \cellcolor{resultbaseline}74,37 & \cellcolor{resultbaseline}71,19 & \cellcolor{resultbaseline}84,25 \\
+& $k=1$   & \cellcolor{resultloss}68,82 (-5,55) & \cellcolor{resultloss}67,23 (-3,96) & \cellcolor{resultloss}73,88 (-10,37) \\
+& $k=3$   & \cellcolor{resultgain}76,00 (+1,63) & \cellcolor{resultgain}74,89 (+3,70) & \cellcolor{resultloss}79,53 (-4,72) \\
+& $k=5$   & \cellcolor{resultgain}78,40 (+4,04) & \cellcolor{resultgain}77,41 (+6,23) & \cellcolor{resultloss}81,53 (-2,73) \\
+& $k=7$   & \cellcolor{resultgain}79,35 (+4,99) & \cellcolor{resultgain}78,38 (+7,20) & \cellcolor{resultloss}82,39 (-1,86) \\
+& $k=10$  & -- & -- & -- \\
+\hline
+
+\multirow{6}{*}{Qasper-RAG} 
+& Baseline & \cellcolor{resultbaseline}56,84 & \cellcolor{resultbaseline}45,89 & \cellcolor{resultbaseline}75,39 \\
+& $k=1$   & \cellcolor{resultloss}51,75 (-5,09) & \cellcolor{resultloss}41,97 (-3,92) & \cellcolor{resultloss}66,26 (-9,13) \\
+& $k=3$   & \cellcolor{resultgain}58,57 (+1,73) & \cellcolor{resultgain}49,12 (+3,23) & \cellcolor{resultloss}72,44 (-2,95) \\
+& $k=5$   & \cellcolor{resultgain}61,45 (+4,61) & \cellcolor{resultgain}52,09 (+6,21) & \cellcolor{resultloss}74,60 (-0,79) \\
+& $k=7$   & \cellcolor{resultgain}62,09 (+5,24) & \cellcolor{resultgain}52,38 (+6,50) & \cellcolor{resultgain}76,46 (+1,06) \\
+& $k=10$  & \cellcolor{resultgain}63,94 (+7,10) & \cellcolor{resultgain}53,99 (+8,10) & \cellcolor{resultgain}78,64 (+3,25) \\
+\hline
+
+\multirow{6}{*}{Telco-DPR-RAG} 
+& Baseline & \cellcolor{resultbaseline}52,93 & \cellcolor{resultbaseline}46,20 & \cellcolor{resultbaseline}74,19 \\
+& $k=1$   & \cellcolor{resultloss}49,24 (-3,69) & \cellcolor{resultloss}42,95 (-3,26) & \cellcolor{resultloss}69,03 (-5,16) \\
+& $k=3$   & \cellcolor{resultgain}53,17 (+0,24) & \cellcolor{resultgain}46,64 (+0,44) & \cellcolor{resultloss}73,61 (-0,57) \\
+& $k=5$   & \cellcolor{resultgain}55,15 (+2,22) & \cellcolor{resultgain}48,74 (+2,54) & \cellcolor{resultgain}75,34 (+1,15) \\
+& $k=7$   & \cellcolor{resultgain}55,30 (+2,37) & \cellcolor{resultgain}49,06 (+2,86) & \cellcolor{resultgain}74,76 (+0,57) \\
+& $k=10$  & \cellcolor{resultgain}54,95 (+2,02) & \cellcolor{resultgain}48,50 (+2,30) & \cellcolor{resultgain}74,95 (+0,77) \\
+\hline
+
+\end{tabular}
+}
+\end{table}

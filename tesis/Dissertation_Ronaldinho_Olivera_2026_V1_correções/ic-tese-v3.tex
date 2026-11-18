@@ -1,0 +1,174 @@
+% Escolha: Portugues ou Ingles ou Espanhol.
+% Para a versão final do texto, após a defesa, acrescente Final:
+
+\documentclass[Portugues,Final]{ic-tese-v3}
+%\documentclass[Ingles,Final]{ic-tese-v3}
+
+\usepackage[latin1,utf8]{inputenc}
+
+% Para acrescentar comentários ao PDF descomente:
+\usepackage
+%  [pdfauthor={nome do autor},
+%   pdftitle={titulo},
+%   pdfkeywords={palavra-chave, palavra-chave},
+%   pdfproducer={Latex with hyperref},
+%   pdfcreator={pdflatex}]
+{hyperref}
+
+
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+
+\usepackage{pifont}% http://ctan.org/pkg/pifont
+\newcommand{\cmark}{\ding{51}}%
+\newcommand{\xmark}{\ding{55}}%
+
+\definecolor{resultbaseline}{RGB}{235,235,235}
+\definecolor{resultgain}{RGB}{220,240,220}
+\definecolor{resultloss}{RGB}{248,220,220}
+
+\begin{document}
+
+% Se este estilo for usado em outra unidade que não seja o IC, defina:
+%\unidadept{Instituto/Escola/Faculdade}
+%\unidadeen{Institute/School/Faculty}
+%\sigla{UU}
+%\programa{Programa de Pós-Graduação em sei l\'a}
+%\cursopt{Ciência de sei l\'a}
+%\cursoen{Not Idea Science}
+
+% Escolha entre autor ou autora:
+\autor{Ronaldinho Vega Centeno Olivera}
+%\autora{Nome da Autora}
+
+% Sempre deve haver um título em português:
+\titulo{Ajuste Fino Ciente do Contexto para Sistemas RAG em Domínios Especializados}
+
+% Se a língua for o inglês ou o espanhol defina:
+%\title{The Dissertation or Thesis Title in English or Spanish}
+
+% Escolha entre orientador ou orientadora. Inclua os títulos acadêmicos:
+\orientador{Prof. Dr. Allan Mariano de Souza}
+%\orientadora{Profa. Dra. Nome da Orientadora}
+
+% Escolha entre coorientador ou coorientadora, se houver.  Inclua os títulos acadêmicos:
+\coorientador{Prof. Dr. Julio Cesar dos Reis}
+%\coorientadora{Profa. Dra. Eng. Lic. Nome da Co-Orientadora}
+
+% Escolha entre mestrado ou doutorado:
+\mestrado
+%\doutorado
+
+% Se houve cotutela, defina:
+%\cotutela{Universidade Nova de Plutão}
+
+\datadadefesa{10}{08}{2026}
+
+% Para a versão final defina:
+\avaliadorA{Prof. Dr. Allan Mariano de Souza}{Instituto de Computação, Universidade Estadual de Campinas}
+\avaliadorB{Prof. Dr. Washinton Luiz Miranda da Cunha}{Instituto de Computação, Universidade Estadual de Campinas}
+\avaliadorC{Prof. Dr. Daniel Carlos Guimarães  Pedronette}{Instituto de Geociências e Ciências Exatas, Universidade Estadual Paulista}
+\avaliadorD{Prof. Dr. Marcelo da Silva Reis (Suplente)}{Instituto de Computação, Universidade Estadual de Campinas}
+\avaliadorE{Prof. Dr. Jose Luis Carbonera (Suplente)}{Instituto de Informática, Universidade Federal do Rio Grande do Sul}
+% \avaliadorF{Prof. Dr. Sexto Avaliador}{Instituição do sexto avaliador}
+% \avaliadorG{Prof. Dr. Sétimo Avaliador}{Instituição do sétimo avaliador}
+% \avaliadorH{Prof. Dr. Oitavo Avaliador}{Instituição do oitavo avaliador}
+
+
+% Para incluir a ficha catalográfica em PDF na versão final, descomente e ajuste:
+%\fichacatalografica{arquivo.pdf}
+
+
+% Esta linha deve ficar aqui:
+\paginasiniciais
+
+
+% Se houver dedicatória, descomente:
+%\prefacesection{~}
+%A dedicatória deve ocupar uma única página.
+
+% Agradecimentos ou Acknowledgements ou Agradecimientos:
+\input{sections/1_acknowledgements}
+
+
+% Se houver epígrafe, descomente:
+%\begin{epigrafe}
+%{\it A epígrafe deve ocupar uma única página.}
+%\end{epigrafe}
+
+
+% Sempre deve haver um resumo em português:
+% % Sempre deve haver um abstract:
+\input{sections/2_abstract}
+
+
+% Se houver um resumo em espanhol, descomente:
+%\begin{resumen}
+%A mesma regra do resumo aplica-se.
+%\end{resumen}
+
+
+% A lista de figuras é opcional:
+\listoffigures
+
+% A lista de tabelas é opcional:
+\listoftables
+
+% A lista de abreviações e siglas é opcional:
+%\prefacesection{Lista de Abreviações e Siglas}
+
+% A lista de símbolos é opcional:
+%\prefacesection{Lista de Símbolos}
+
+
+% Quem usa o pacote nomencl pode incluir:
+%\renewcommand{\nomname}{Lista de Abreviações e Siglas}
+%\printnomenclature[3cm]
+
+
+% O sumário vem aqui:
+\tableofcontents
+
+
+% E esta linha deve ficar exatamente aqui:
+\fimdaspaginasiniciais
+
+
+% O corpo da dissertação ou tese começa aqui:
+\input{sections/3_introduction}
+
+\input{sections/4_theoretical_foundations}
+\input{sections/5_E2E-RAGBench}
+\input{sections/6_paper_1}
+\input{sections/7_paper_2}
+\input{sections/8_paper_3}
+\input{sections/9_conclusions_and_future_work}
+
+
+% As referências:
+% Caso tenha usado o natbib, verifique o uso da linha abaixo para que as referências apareçam no sumário
+% \addcontentsline{toc}{chapter}{\bibname}
+\bibliographystyle{plain}
+\bibliography{ic-tese-v3}
+
+
+% Os anexos, se houver, vêm depois das referências:
+\begin{appendices}{}
+
+\input{appendices/0_A}
+\input{appendices/1_B}
+\input{appendices/2_C}
+\input{appendices/3_D}
+\input{appendices/4_E}
+
+
+\end{appendices}
+
+\end{document}

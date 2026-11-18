@@ -1,0 +1,139 @@
+\chapter{Introdução}
+\label{cap:1_introducao}
+
+Este capítulo introduz o tema desta dissertação. A Seção~\ref{sec:contexto-motivacao} apresenta o contexto e a motivação da pesquisa. A Seção~\ref{sec:formulacao-problema} formaliza o problema investigado e a questão de pesquisa. A Seção~\ref{sec:objetivos-abordagem-solucao} descreve os objetivos e a abordagem proposta. As contribuições da dissertação são apresentadas na Seção~\ref{sec:contribuicoes}, enquanto a organização do documento é descrita na Seção~\ref{sec:organizacao-dissertacao}.
+
+\section{Contexto e Motivação}
+\label{sec:contexto-motivacao}
+
+Os Grandes Modelos de Linguagem (\textit{Large Language Models}, LLMs) revolucionaram o Processamento de Linguagem Natural (PLN), demonstrando capacidades notáveis de compreensão e geração de texto em tarefas de domínio aberto~\cite{gao2024retrievalaugmentedgenerationlargelanguage, lin2024radit, zhang2024raft}. Apesar dos avanços, essas arquiteturas enfrentam limitações significativas quando aplicadas a domínios especializados como telecomunicações~\cite{Telco-RAG, Leveraging-Fine-Tuned-3GPP}, petróleo e gás~\cite{gomes2019processamentolinguagemnaturalem}, biomedicina~\cite{cheng2024adaptinglargelanguagemodels, overviewbioasq2025}, literatura científica e textos narrativos~\cite{narrativeqa}, nos quais a complexidade terminológica e a escassez de dados específicos podem causar a geração de informações incorretas, um fenômeno conhecido como ``alucinação''~\cite{gao2024retrievalaugmentedgenerationlargelanguage, word2passage, sbbd, kdir25}.
+
+%RAG
+Para mitigar tais fragilidades, a Geração Aumentada por Recuperação (\textit{Retrieval-Augmented Generation}, RAG) emergiu como uma das soluções mais efetivas na literatura recente~\cite{lewis2021retrievalaugmentedgenerationknowledgeintensivenlp, gao2024retrievalaugmentedgenerationlargelanguage}. O RAG combina o conhecimento paramétrico de um modelo gerador com uma memória não-paramétrica composta por documentos externos. Em sua arquitetura, o sistema é geralmente dividido em dois componentes principais: um recuperador (\textit{retriever}) e um gerador (\textit{generator}). O recuperador é responsável por identificar e selecionar documentos relevantes a partir de uma base de conhecimento externa, que servirão de contexto para a geração da resposta. Essa etapa pode ser realizada por modelos esparsos (\textit{sparse retrieval})~\cite{gao2024retrievalaugmentedgenerationlargelanguage, fan2024surveyragmeetingllms}, que representam documentos e consultas por meio de termos explícitos e medidas de correspondência lexical, como o BM25~\cite{10.1561/1500000019}, ou por modelos densos (\textit{dense retrieval}), que utilizam representações vetoriais contínuas (\textit{embeddings}) para capturar similaridades semânticas entre consultas e documentos~\cite{lewis2021retrievalaugmentedgenerationknowledgeintensivenlp}. Em seguida, o componente gerador utiliza os documentos recuperados como contexto adicional para produzir respostas fundamentadas em conhecimento externo, reduzindo a dependência exclusiva do conhecimento armazenado nos parâmetros do modelo~\cite{lewis2021retrievalaugmentedgenerationknowledgeintensivenlp, gao2024retrievalaugmentedgenerationlargelanguage}.
+
+%rag problem
+No entanto, a efetividade do RAG não depende apenas da qualidade da informação selecionada na etapa de recuperação, mas também da capacidade do modelo de interpretar e sintetizar adequadamente o contexto fornecido~\cite{Telco-RAG}. Adicionalmente, alcançar resultados ótimos nesses sistemas tem sido tradicionalmente condicionado ao uso de modelos geradores de grande escala (LLMs), o que restringe severamente sua acessibilidade e viabilidade operacional devido aos requisitos de infraestrutura~\cite{sbbd, 10817162}.
+
+Apesar dos avanços proporcionados pelos sistemas RAG, seus resultados podem ser significativamente afetados em cenários de mudança de domínio (\textit{domain shift}), nos quais os dados e a terminologia da aplicação diferem daqueles utilizados no treinamento dos componentes de recuperação e de geração~\cite{Telco-RAG, Leveraging-Fine-Tuned-3GPP}. Para mitigar essas limitações, especialmente em cenários de mudança de domínio (\textit{domain shift}), uma abordagem amplamente adotada consiste em aplicar ajuste fino (\textit{Fine-Tuning}, FT) tanto nos modelos recuperadores densos quanto nos componentes geradores~\cite{Telco-RAG, Leveraging-Fine-Tuned-3GPP}. Contudo, essa estratégia impõe custos computacionais e financeiros proibitivos ao treinar arquiteturas massivas com bilhões de parâmetros, além de exigir readequações e retreinamentos constantes para manter o conhecimento do modelo atualizado~\cite{Telco-RAG, Leveraging-Fine-Tuned-3GPP}. 
+
+%abordagens livres de treinamento -- expansão de consultas
+Como contrapartida, têm-se explorado abordagens livres de treinamento para aprimorar a etapa de busca, como as estratégias de expansão de consultas (\textit{query expansion})~\cite{jagerman2023queryexpansionpromptinglarge, lei-etal-2024-corpus, Mackie_2023}. A maioria dos estudos sobre o tema na literatura é avaliada utilizando recuperadores esparsos ou modelos densos não supervisionados. Embora essas abordagens melhorem os resultados de recuperação e dispensem dados anotados para treinamento, sua efetividade permanece inferior à de modelos densos supervisionados ajustados com sinais explícitos de relevância, que representam o estado da arte (\textit{State of the Art}, SOTA) e ocupam consistentemente as primeiras posições em \textit{benchmarks} amplamente utilizados, como o Massive Text Embedding Benchmark (MTEB)\footnote{\url{https://huggingface.co/spaces/mteb/leaderboard}}~\cite{muennighoff2023mtebmassivetextembedding, lei-etal-2024-corpus, shen-etal-2024-retrieval}.
+
+A dependência de estratégias puramente paramétricas para a expansão de consultas também introduz vulnerabilidades severas, uma vez que a falta de ancoragem no \textit{corpus} alvo favorece o surgimento de conteúdos não fundamentados, provocando o desvio de consulta (\textit{query drift}) e deteriorando o desempenho até mesmo dos recuperadores mais robustos~\cite{word2passage, lei-etal-2024-corpus, Vega2026RFG, weller-etal-2024-generative}. 
+
+
+Configura-se, com isso, um dilema estrutural de escala e desempenho em sistemas RAG: o alto custo operacional exigido para sustentar LLMs massivos contrapõe-se à degradação dos resultados observada quando se utilizam modelos menores~\cite{Leveraging-Fine-Tuned-3GPP, 10817162, 10.1007/978-3-031-88720-8_21}. Essa lacuna torna-se ainda mais crítica em domínios fechados, nos quais a incompatibilidade de vocabulário (\textit{vocabulary mismatch}) entre as consultas curtas dos usuários e a extensão dos documentos agrava a ocorrência de alucinações, causadas pela distância entre o domínio geral de pré-treinamento e a área técnica alvo~\cite{gao2024retrievalaugmentedgenerationlargelanguage,nogueira2019documentexpansionqueryprediction, Vega2026RFG}.
+
+%goal
+É exatamente nesse cenário de restrições técnicas, financeiras e operacionais que se insere a motivação central desta dissertação. Esta investigação propõe a exploração e o desenvolvimento de abordagens que utilizam Modelos de Linguagem Pequenos (\textit{Small Language Models}, SLMs) associados a técnicas de Ajuste Fino Eficiente em Parâmetros (\textit{Parameter-Efficient Fine-Tuning}, PEFT), como \textit{Low-Rank Adaptation} (LoRA)~\cite{hu2022lora}, integrados a arquiteturas RAG. Visamos estabelecer uma metodologia de solução precisa, escalável e economicamente viável para a otimização de ponta a ponta (\textit{end-to-end}, E2E) de sistemas RAG, superando os gargalos de custo e generalização na adaptação para domínios especializados.
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Formulação do Problema}
+\label{sec:formulacao-problema}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+A literatura frequentemente opõe o uso de RAG ao FT, tratando-os como soluções excludentes ou limitando-se a fazer o ajuste fino de apenas um dos componentes do \textit{pipeline} (geralmente o modelo gerador), assumindo que a recuperação de passagens será sempre ideal~\cite{liu2025retrievalaugmented, gao2024retrievalaugmentedgenerationlargelanguage, sbbd}. 
+
+Na prática, a simples composição de modelos de recuperação e de geração pré-treinados em domínio geral resulta em uma utilização subótima da informação na arquitetura RAG~\cite{gao2024retrievalaugmentedgenerationlargelanguage, sbbd}. No componente recuperador, a aplicação de modelos de \textit{embeddings} genéricos em corpora especializados gera desvio semântico (\textit{semantic drift}) e desemparelhamento vocabular (\textit{vocabulary mismatch}), decorrentes da mudança de distribuição (\textit{domain shift}) em relação aos dados de pré-treinamento~\cite{thakur2021beirheterogenousbenchmarkzeroshot, Vega2026RFG}. Esse desalinhamento faz com que consultas contendo jargões ou termos técnicos não encontrem correspondência precisa no espaço vetorial denso, degradando a precisão da busca e introduzindo passagens ruidosas no contexto~\cite{10978393, gao2024retrievalaugmentedgenerationlargelanguage}. De forma complementar, no componente gerador, o modelo de linguagem congelado padece de déficit de conhecimento especializado e demonstra incapacidade para interpretar a terminologia do domínio ou para filtrar distratores irrelevantes presentes no contexto recuperado~\cite{ovadia-etal-2024-fine, fan2024surveyragmeetingllms}. Como resultado, a incapacidade do recuperador em fornecer evidências precisas, combinada à falta de adaptação do gerador para processar contextos imperfeitos, compromete a cadeia relacional consulta--evidências--resposta, induzindo o sistema à geração de conteúdos factualmente não fundamentados (\textit{alucinações})~\cite{gao2024retrievalaugmentedgenerationlargelanguage, sbbd}.
+
+
+% Na prática, a simples aplicação de RAG com modelos pré-treinados em domínio geral resulta em uma utilização subótima da informação, pois o modelo recuperador falha em identificar os documentos mais relevantes e o modelo gerador não está adaptado à linguagem do domínio~\cite{gao2024retrievalaugmentedgenerationlargelanguage, sbbd}. 
+
+Por outro lado, as tentativas de aprimorar a busca por meio da expansão generativa de consultas introduzem limitações relativas à alucinação e ao desvio semântico~\cite{lei-etal-2024-corpus, lei-etal-2025-thinkqe, Vega2026RFG}. Em abordagens puramente paramétricas, como HyDE~\cite{gao-etal-2023-precise} e Query2doc~\cite{wang2023querydoc}, o modelo de linguagem é solicitado a gerar pseudo-documentos ou respostas hipotéticas sem contato prévio com o corpus de destino~\cite{gao-etal-2023-precise, wang2023querydoc, Vega2026RFG}. Em domínios especializados, a falta de alinhamento entre a memória paramétrica do modelo e a distribuição terminológica do corpus faz com que o gerador introduza conceitos não factuais ou termos irrelevantes~\cite{weller-etal-2024-generative, Vega2026RFG}. Esse processo desencadeia o fenômeno de desvio da consulta (\textit{query drift}), no qual a inclusão de vocabulário ruidoso afasta a representação vetorial da intenção original do usuário, diluindo o sinal de relevância e atraindo falsos positivos que degradam a precisão da recuperação densa~\cite{word2passage, weller-etal-2024-generative, Vega2026RFG}.
+
+% Por outro lado, as tentativas de melhorar a recuperação por meio da expansão generativa de consultas introduzem o problema das alucinações e do alto custo de inferência, uma vez que requerem chamadas a LLMs externos para cada nova consulta do usuário~\cite{lei-etal-2024-corpus, lei-etal-2025-thinkqe, Vega2026RFG}. 
+
+
+Diante dessas limitações, o problema central desta pesquisa reside em adaptar efetivamente sistemas RAG a domínios especializados, mitigando o \textit{query drift} e as alucinações introduzidas pela expansão generativa, sem comprometer a precisão das etapas de recuperação e de geração de respostas.
+
+% O problema central desta pesquisa reside em adaptar efetivamente sistemas RAG a domínios especializados, mitigando o \textit{query drift} e os altos custos computacionais, sem sacrificar a precisão de recuperação e de geração. 
+
+%RQ
+Esta dissertação endereça a seguinte questão central de pesquisa:
+
+\begin{quote}
+\textbf{Questão de Pesquisa Geral:} \textit{Como o ajuste fino orientado por contexto dos modelos recuperador e gerador aprimora a qualidade da recuperação e da geração de respostas em sistemas RAG para domínios especializados?}
+\end{quote}
+
+%\section{Hipótese Central}
+
+%A hipótese central desta dissertação postula que a 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Objetivos e Abordagem de Solução}
+\label{sec:objetivos-abordagem-solucao}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Em nossa abordagem, entendemos que a superação das limitações dos modelos de linguagem em domínios especializados não deve ser tratada como uma escolha mutuamente exclusiva (``\textit{RAG vs. Fine-Tuning}''). Propomos uma abordagem denominada \textit{Context-Aware FT} que considera o tratamento conjunto de ambos os métodos. Assumimos que a proposta de ajuste fino ciente de contexto, aplicada de forma integrada aos modelos recuperador e gerador, proporciona uma sinergia que maximiza a precisão da busca de informação e a veracidade factual da geração em domínios especializados, superando consistentemente o desempenho das abordagens tradicionais.
+
+%goal
+Esta dissertação visa demonstrar que a proposta de \textit{Context-Aware FT}, que explora o refinamento integrado e ciente de contexto dos modelos recuperador e gerador, oferece uma solução que aprimora a qualidade da recuperação de informações e da geração de respostas em sistemas RAG para domínios especializados, em comparação com o emprego de modelos de domínio geral ou de técnicas de expansão de consultas puramente paramétricas.
+
+%específicos
+Para alcançar esse objetivo, são definidos os seguintes objetivos específicos:
+% \textbf{Objetivos Específicos:}
+\begin{enumerate}
+
+    %benchmark
+    \item[\textbf{OE1.}] \label{obj:benchmark} Construir e disponibilizar um \textit{benchmark} padronizado para a avaliação E2E de sistemas RAG aplicados a domínios especializados, expandindo os formatos consolidados do BEIR~\cite{thakur2021beirheterogenousbenchmarkzeroshot} e MTEB~\cite{muennighoff2023mtebmassivetextembedding} através da adaptação dos conjuntos de dados Qasper~\cite{dasigi-etal-2021-dataset}, BioASQ~\cite{muller_bioasq_2015}, NarrativeQA~\cite{narrativeqa} e Telco-DPR~\cite{10978393}, com a finalidade de avaliar de forma integrada as tarefas de recuperação de informação e geração aumentada para perguntas e respostas.
+
+    %FT para sistemas RAG
+    \item[\textbf{OE2.}] \label{obj:finetuning} Desenvolver e avaliar uma abordagem de FT para sistemas RAG, realizando o treinamento individualizado de ambos os componentes, o modelo recuperador (\textit{embeddings}) e o modelo gerador, por meio de SLMs aliados à técnica LoRA, demonstrando os ganhos mútuos do refinamento individualizado e capacitando o modelo gerador a interpretar contextos semanticamente corretos e descartar informações irrelevantes.
+
+    %expansão de consultas com SLMs
+    \item[\textbf{OE3.}] \label{obj:queryexpansion} Investigar e implementar abordagens livres de FT para aprimorar a etapa de busca, demonstrando a viabilidade de aplicar expansão de consultas com SLMs sobre modelos de \textit{embeddings} de estado da arte.
+
+    %modelo de embeddings
+    \item[\textbf{OE4.}] \label{obj:contextembedder} Treinar um modelo de \textit{embeddings} ciente de contexto, capaz de receber e processar o contexto junto à consulta para gerar representações vetoriais altamente contextualizadas, aplicando a lógica de expansão de consultas por meio da metodologia de FT orientada a contexto desenvolvida no primeiro objetivo.
+\end{enumerate}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Contribuições}
+\label{sec:contribuicoes}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+As contribuições desta pesquisa distribuem-se em frentes metodológicas, arquiteturais e empíricas, resultando em quatro contribuições fundamentais que compõem o núcleo desta dissertação.
+
+%benchmark
+A primeira contribuição é de natureza essencialmente empírica: a construção e disponibilização pública\footnote{\url{https://huggingface.co/collections/DinoStackAI/rag-eval-e2e}} de um \textit{benchmark} padronizado para a avaliação E2E de arquiteturas RAG em cenários de domínio fechado. Essa contribuição toma como base a estrutura e os esquemas de avaliação de \textit{benchmarks} consolidados na literatura, como o BEIR~\cite{thakur2021beirheterogenousbenchmarkzeroshot} e o MTEB~\cite{muennighoff2023mtebmassivetextembedding}, originalmente concebidos para avaliar tarefas de recuperação de informação. A partir desses referenciais, o presente trabalho estende esse paradigma para a avaliação ponta a ponta (\textit{End-to-End}, E2E) de sistemas RAG, contemplando não apenas a qualidade da recuperação, mas também a qualidade das respostas geradas. Para isso, os conjuntos de dados originais Qasper~\cite{dasigi-etal-2021-dataset}, BioASQ~\cite{muller_bioasq_2015}, NarrativeQA~\cite{narrativeqa} e Telco-DPR~\cite{10978393} foram adaptados ao contexto RAG e enriquecidos com conjuntos de treinamento e validação específicos, resultando nas versões Qasper-RAG, BioASQ-RAG, NarrativeQA-RAG e Telco-DPR-RAG, organizadas em um arcabouço unificado.
+
+%solução de FT
+A segunda contribuição é a proposta de uma estratégia de FT baseada em contexto para sistemas RAG, introduzindo um \textit{pipeline} voltado ao treinamento individualizado de SLMs e modelos de \textit{embeddings}~\cite{sbbd}. Apresentamos que o ajuste fino modular de ambos os componentes aprimora significativamente a capacidade do modelo gerador de discernir contextos semanticamente corretos e rejeitar informações irrelevantes, mitigando o custo computacional em domínios técnicos sem penalizar a capacidade \textit{zero-shot}.
+
+A terceira contribuição é o desenvolvimento e a validação do \textit{framework} RFG (\textit{Retrieval-Feedback-Grounded})~\cite{kdir25}, uma arquitetura estruturada em três etapas, duas de recuperação e uma de expansão, projetada para viabilizar a expansão de consultas fundamentada em evidências factuais ao integrar os princípios de RAG ao mecanismo de \textit{Pseudo-Relevance Feedback} (PRF)~\cite{rocchio_xxiii_nodate}. Esta abordagem demonstra empiricamente que a ancoragem contextual na geração de uma subconsulta reduz as alucinações paramétricas tradicionais dos LLMs e melhora o desempenho de recuperadores densos robustos~\cite{Vega2026RFG}.
+
+A quarta contribuição é arquitetural, com a formulação de uma abordagem de treinamento ciente de contexto para modelos de representação vetorial (modelos de \textit{embeddings}). Ao adaptar a lógica de FT orientada ao contexto, desenvolvida na primeira fase (componente de geração), para o componente de recuperação, essa contribuição dota o próprio modelo recuperador da capacidade de processar o contexto diretamente junto à consulta, gerando representações semânticas altamente contextualizadas e eliminando a dependência de grandes modelos geradores externos na etapa de expansão.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Organização da Dissertação}
+\label{sec:organizacao-dissertacao}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Esta dissertação está estruturada de modo a apresentar a evolução analítica da investigação ao longo de seus capítulos. A Figura~\ref{fig:pipeline_organizacao} apresenta a organização conceitual dos capítulos, ilustrando o \textit{pipeline} de execução e servindo como mapa da estrutura das contribuições.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[scale=0.50]{images/flow_tesis.pdf}
+    \caption{Organização da dissertação e suas contribuições. Apresenta a evolução metodológica da pesquisa e a relação entre os capítulos e os Objetivos Específicos (OE1--OE4).}
+    \label{fig:pipeline_organizacao}
+\end{figure}
+
+
+O Capítulo~\ref{cap:fundamentacao} estabelece a fundamentação teórica da pesquisa, abordando a arquitetura Transformer e os modelos de linguagem modernos, incluindo modelos geradores e modelos de \textit{embeddings}. O capítulo também apresenta os fundamentos da Recuperação de Informação e dos sistemas RAG, bem como técnicas de ajuste fino eficiente em parâmetros (\textit{Parameter-Efficient Fine-Tuning}, PEFT) e métodos de expansão de consultas que servem de base para as estratégias investigadas nesta dissertação.
+
+o Capítulo~\ref{cap:benchmark} responde ao objetivo específico \textbf{OE1} ao apresentar a metodologia de construção do \textit{benchmark} padronizado para avaliação E2E de sistemas RAG em domínios especializados, descrevendo o processo de seleção, adaptação e padronização dos conjuntos de dados empregados ao longo deste trabalho.
+
+
+O Capítulo~\ref{cap:ajuste} aborda o segundo objetivo específico \textbf{OE2}, detalhando a formulação da estratégia de FT baseada em contexto para sistemas RAG por meio do ajuste fino modular e individualizada dos modelos gerador e de \textit{embeddings}, utilizando SLMs e LoRA. 
+
+
+O Capítulo~\ref{cap:rfg} trata do terceiro objetivo específico \textbf{OE3}. Introduz a especificação arquitetural do \textit{framework} RFG, sua avaliação experimental e a análise de viabilidade operacional voltada à expansão de consultas fundamentada em contexto de forma livre de treinamento.
+
+
+O Capítulo~\ref{cap:embedder} endereça o quarto objetivo específico \textbf{OE4}. Propõe o processo de design, treinamento e avaliação do modelo de \textit{embeddings} ciente de contexto. 
+
+
+O Capítulo~\ref{cap:conclusoes} apresenta as sínteses finais desta dissertação. Discutimos as limitações da pesquisa e indicamos direções para trabalhos futuros.

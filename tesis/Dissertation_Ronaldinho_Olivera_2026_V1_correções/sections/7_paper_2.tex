@@ -1,0 +1,394 @@
+\chapter{Framework RFG: Expansão Fundamentada de Consultas}
+\label{cap:rfg}
+
+
+% \section{Introdução} 
+O desempenho de sistemas RAG é estritamente condicionado pela eficácia da etapa de recuperação de informação \cite{gao2024retrievalaugmentedgenerationlargelanguage, lewis2021retrievalaugmentedgenerationknowledgeintensivenlp}. Em domínios especializados, desafios como a ambiguidade da consulta e o desemparelhamento vocabular (\textit{vocabulary mismatch}) restringem a capacidade dos modelos de recuperação em identificar passagens pertinentes ao contexto\cite{Mackie_2023}. Uma abordagem metodológica para atenuar essa limitação é a expansão de consultas (\textit{query expansion}), cujo propósito é enriquecer a formulação original com termos adicionais e contexto semântico correlato\cite{jagerman2023queryexpansionpromptinglarge, 10.1145/3748304}.
+
+Estratégias recentes de expansão empregam LLMs para gerar documentos hipotéticos ou pseudo-respostas fundamentadas no conhecimento paramétrico do modelo\cite{zhou-etal-2024-hyqe}. Embora a geração puramente paramétrica seja aplicável em cenários genéricos, a sua utilização em domínios especializados pode introduzir informações não factuais (alucinações), resultando em desvio de consulta (\textit{query drift}) e consequente degradação da precisão da recuperação\cite{lei-etal-2024-corpus, weller-etal-2024-generative}. Adicionalmente, parte expressiva da literatura avalia essas estratégias de expansão em modelos de recuperação esparsos, como o BM25, ou em modelos densos não supervisionados, como o DPR e o Contriever\cite{lei-etal-2024-corpus, shen-etal-2024-retrieval, weller-etal-2024-generative}. Estudos indicam que métodos de expansão frequentemente beneficiam modelos de recuperação com desempenho inferior, mas podem prejudicar a precisão de modelos mais robustos\cite{weller-etal-2024-generative}. Portanto, a eficácia da expansão de consultas quando associada a modelos de \textit{embeddings} densos recentes, especialmente os baseados em arquiteturas \textit{decoder-only}, demanda uma validação empírica e sistemática.
+Neste contexto, este capítulo fundamenta-se no \textit{framework} RFG (\textit{Retrieval-Feedback-Grounded}) \cite{kdir25}, concebido para integrar os princípios de \textit{Pseudo-Relevance Feedback}\cite{rocchio_xxiii_nodate} (PRF) e RAG \cite{lewis2021retrievalaugmentedgenerationknowledgeintensivenlp}, utilizando documentos recuperados na etapa inicial como contexto de ancoragem para guiar a geração de pseudo-consultas pelo LLM. O objetivo central é investigar o comportamento do RFG em quatro domínios especializados distintos, empregando os modelos de base Qwen3-Embedding-4B\cite{zhang2025qwen3embeddingadvancingtext} e Qwen3-8B\cite{yang2025qwen3technicalreport}. Avalia-se também a premissa de que SLMs são adequados para produzir expansões eficazes quando guiados por um contexto fundamentado. Por fim, analisa-se a utilidade da abordagem RFG quando aplicada sobre componentes do \textit{pipeline} RAG que já foram previamente submetidos a processos de FT para adaptação ao domínio alvo.
+
+
+O restante deste capítulo está organizado da seguinte forma. 
+A Seção~\ref{sec:rfg_rel_work} revisa os trabalhos relacionados pertinentes à expansão de consultas e sistemas de recuperação. 
+A Seção~\ref{sec:rfg_metodologia} detalha a metodologia proposta, especificando a utilização da recuperação inicial como âncora contextual. 
+A Seção~\ref{sec:rfg_experimentos} descreve os procedimentos experimentais adotados para a avaliação do sistema. 
+A Seção~\ref{sec:rfg_resultados} apresenta os resultados, com foco no impacto das variantes de expansão. 
+A Seção~\ref{sec:rfg_discussao} discute as principais descobertas derivadas da investigação. 
+Por fim, a Seção~\ref{sec:rfg_sintese} apresenta a síntese das contribuições deste capítulo.
+
+\section{Trabalhos Relacionados}
+\label{sec:rfg_rel_work}
+
+A expansão de consultas tem sido empregada para atenuar a lacuna semântica e o desemparelhamento vocabular entre as pesquisas dos usuários e os documentos de uma coleção. Abordagens clássicas, baseadas em \textit{Pseudo-Relevance Feedback} (PRF) \cite{rocchio_xxiii_nodate}, buscam enriquecer a consulta original mediante a extração de termos dos documentos mais bem ranqueados em uma etapa de recuperação inicial. Com a evolução dos LLMs, surgiram métodos de expansão generativa que aplicam a capacidade desses modelos para reescrever as consultas. O método HyDE \cite{gao-etal-2023-precise} opera em um cenário \textit{zero-shot} para gerar documentos hipotéticos visando a correspondência no espaço vetorial
+, enquanto o Query2Doc \cite{wang2023querydoc} utiliza \textit{few-shot prompting} para sintetizar pseudo-documentos concatenados à busca original. Outras metodologias incluem o \textit{Generative Relevance Feedback} (GRF) \cite{Mackie_2023}, que sintetiza textos longos (como ensaios e artigos) independentemente da recuperação inicial, o DMQR-RAG \cite{dmqrrag}, focado em múltiplas reescritas da consulta com base em diferentes níveis de informação, e o ThinkQE\cite{lei-etal-2025-thinkqe}, que aplica um processo de raciocínio evolutivo (\textit{chain-of-thought}) para a expansão. 
+
+A principal limitação destas estratégias de expansão generativa reside na sua dependência exclusiva do conhecimento paramétrico do LLM. A ausência de uma fundamentação explícita no corpus alvo torna os métodos propensos à geração de informações não factuais ou alucinações, produzindo conteúdos que, embora plausíveis, não refletem os documentos disponíveis. A introdução de texto gerado não fundamentado pode provocar o desvio da consulta (\textit{query drift}), em que a representação expandida se afasta da intenção original\cite{Vega2026RFG}. Análises da literatura apontam a existência de uma correlação negativa entre a eficácia base do modelo de recuperação e os ganhos provenientes da expansão; as expansões generativas frequentemente beneficiam recuperadores de desempenho inferior, mas tendem a degradar a precisão de modelos de recuperação densos mais robustos e otimizados devido à adição de ruído \cite{weller-etal-2024-generative}.
+
+O \textit{framework} RFG (\textit{Retrieval-Feedback-Grounded}) foi desenvolvido para solucionar essas limitações por meio da integração dos conceitos de Geração Aumentada por Recuperação (RAG) e PRF. Em vez de extrair termos estatisticamente ou confiar na geração não restrita, o RFG utiliza os documentos da recuperação inicial como um contexto de ancoragem (\textit{grounding}) para orientar o LLM. Essa arquitetura limita o processo de geração ao vocabulário e aos conceitos já presentes nos documentos recuperados, reduzindo a ocorrência de alucinações e o desvio da consulta. A partir desse contexto, o modelo é instruído a gerar um conjunto de pseudo-consultas diversificadas, que incluem documentos hipotéticos, respostas diretas e reformulações da consulta original. Essas variações são então utilizadas em buscas paralelas e os resultados são consolidados por meio do algoritmo \textit{Reciprocal Rank Fusion} (RRF). Ao aliar a exploração de múltiplas perspectivas à restrição factual baseada no corpus, a abordagem RFG demonstra capacidade de aprimorar os resultados tanto de sistemas mais fracos quanto de modelos de recuperação densos no estado da arte.
+
+
+
+
+% \section{Metodologia}
+\section{Método de Solução}
+\label{sec:rfg_metodologia}
+
+A avaliação do RFG foi formulada como um problema de recuperação de informação composto por duas etapas de recuperação, intercaladas por uma etapa de expansão generativa. As três etapas do RFG podem ser observadas na Figura \ref{fig:rfg}. Diferentemente do pipeline RAG completo, o objetivo destes experimentos não foi avaliar a resposta final produzida pelo sistema, mas verificar se a expansão da consulta melhora a posição dos documentos relevantes na segunda recuperação.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/pipeline_RFG.pdf}
+    \caption{Visão geral do framework RFG. O processo é composto por três etapas principais: (1) recuperação inicial de documentos relevantes, (2) expansão generativa fundamentada nos documentos recuperados e (3) nova recuperação utilizando as consultas expandidas.}
+    \label{fig:rfg}
+\end{figure}
+
+Seja $q$ a consulta original e $\mathcal{C}$ o corpus documental. No primeiro estágio, o modelo Qwen3-Embedding-4B codifica $q$ e recupera os dez documentos mais similares:
+
+\begin{equation}
+D^{(1)}_{10}(q)
+=
+\operatorname{TopK}_{d \in \mathcal{C}}
+\operatorname{sim}
+\left(
+E(q),E(d)
+\right),
+\end{equation}
+
+em que $E(\cdot)$ representa o modelo de \textit{embeddings} e $\operatorname{sim}$ corresponde à similaridade empregada pelo mecanismo de busca vetorial.
+
+Antes da codificação, a consulta é formatada de acordo com o padrão instrucional recomendado para o Qwen3-Embedding-4B. O \textit{prompt} utilizado na primeira recuperação é apresentado a seguir:
+
+
+\begin{lstlisting}[basicstyle=\ttfamily\small, frame=single]
+Instruct: Given a web search query, retrieve relevant
+passages that answer the query
+Query:{query}
+\end{lstlisting}
+
+O campo \texttt{\{query\}} é substituído pelo texto da consulta original. Os documentos do corpus, por sua vez, são codificados diretamente a partir de seu conteúdo textual, sem a instrução aplicada às consultas.
+
+Em seguida, os primeiros $k$ documentos de $D^{(1)}_{10}(q)$, com
+$k \in \{1,3,5,7,10\}$, são inseridos no \textit{prompt} do modelo Qwen3-8B. O gerador recebe a consulta e os documentos recuperados e produz uma resposta longa destinada a funcionar como expansão da consulta:
+
+\begin{equation}
+a_k
+=
+G
+\left(
+q,D^{(1)}_k(q)
+\right),
+\end{equation}
+
+em que $G(\cdot)$ denota o modelo gerador. O \textit{prompt} empregado nessa etapa possui a seguinte estrutura:
+
+\begin{lstlisting}[basicstyle=\ttfamily\small, frame=single]
+Provide a detailed, long-form answer to the query using
+the retrieved documents as context. If the documents do
+not contain sufficient information, supplement your
+answer using your own knowledge.
+## Query:
+{query}
+## Context:
+doc 1 :
+{document_1}
+doc 2 :
+{document_2}
+...
+doc k :
+{document_k}
+## Response:
+\end{lstlisting}
+
+
+
+
+
+Nesse formato, \texttt{\{query\}} representa a consulta original e
+\texttt{\{document\_i\}} corresponde ao conteúdo do $i$-ésimo documento recuperado. O número de blocos documentais varia de acordo com o valor de $k$. 
+
+A instrução solicita que a resposta seja elaborada com base nos documentos recuperados, mas permite complementar o conteúdo com conhecimento paramétrico quando as evidências forem insuficientes. Por essa razão, o método reduz a dependência exclusiva do conhecimento interno do modelo, mas não garante que a expansão esteja integralmente fundamentada nem elimina a possibilidade de alucinação.
+
+Foram avaliadas duas formas de construir a consulta da segunda etapa. Na configuração padrão, utiliza-se apenas o texto gerado:
+
+\begin{equation}
+q'_k = a_k.
+\end{equation}
+
+Na variante denominada \textit{concat}, preserva-se também a consulta original:
+
+\begin{equation}
+q'_k = q \oplus a_k,
+\end{equation}
+
+em que $\oplus$ representa a concatenação textual. Antes da segunda recuperação, $q'_k$ é inserida no mesmo formato instrucional utilizado no primeiro estágio:
+
+\begin{lstlisting}[basicstyle=\ttfamily\small, frame=single]
+Instruct: Given a web search query, retrieve relevant
+passages that answer the query
+Query:{expanded_query}
+\end{lstlisting}
+
+
+O campo \texttt{\{expanded\_query\}} recebe somente $a_k$ na configuração padrão ou a concatenação $q \oplus a_k$ na variante \textit{concat}. A consulta resultante é codificada pelo mesmo modelo de \textit{embeddings} empregado no primeiro estágio e utilizada para realizar uma nova busca no corpus:
+
+\begin{equation}
+D^{(2)}(q'_k)
+=
+\operatorname{rank}_{d \in \mathcal{C}}
+\operatorname{sim}
+\left(
+E(q'_k),E(d)
+\right).
+\end{equation}
+
+O conjunto $D^{(2)}(q'_k)$ corresponde ao resultado final do processo de recuperação. Seus documentos são selecionados a partir da consulta expandida $q'_k$, em vez da consulta original $q$. Assim, esse conjunto representa as evidências recuperadas após a incorporação do conteúdo gerado pelo RFG e pode ser utilizado como contexto documental nas etapas subsequentes de um pipeline RAG.
+
+
+\section{Procedimentos Experimentais}
+\label{sec:rfg_experimentos}
+Os experimentos foram conduzidos nos conjuntos de dados NarrativeQA-RAG, BioASQ-RAG, Qasper-RAG e Telco-DPR-RAG, apresentados e caracterizados no Capítulo~3 desta dissertação.
+
+O Qwen3-Embedding-4B foi empregado tanto na recuperação inicial quanto na recuperação posterior à expansão. Para a geração dos textos expandidos, utilizou-se o Qwen3-8B. Foram consideradas as versões base desses modelos e as versões adaptadas a cada domínio mediante os procedimentos de ajuste fino descritos no Capítulo~4.
+
+Na primeira experimentação, o RFG foi avaliado utilizando o recuperador e o gerador em suas versões base, sem ajuste fino, com o objetivo de identificar o número de documentos que proporciona o melhor desempenho na segunda recuperação. Inicialmente, foram recuperados dez documentos para cada consulta e, em seguida, a expansão generativa foi executada considerando os primeiros $k \in \{1,3,5,7,10\}$ documentos. A consulta empregada na segunda recuperação foi construída exclusivamente pela concatenação da consulta original com a expansão gerada. Cada documento foi limitado a 2.048 tokens, e o texto gerado também pôde conter até 2.048 tokens. A geração foi realizada com temperatura igual a zero, lotes de oito consultas e modo de raciocínio explícito desabilitado.
+
+Como \textit{baseline} de comparação, adotou-se a recuperação convencional realizada diretamente a partir da consulta original, sem expansão de consulta e sem a intervenção de um modelo de linguagem.
+
+Também foram avaliados o HyDE e o Query2Doc como métodos de expansão sem ajuste fino. No HyDE, o Qwen3-8B gera oito passagens hipotéticas para cada consulta, com temperatura igual a 0,7. O vetor utilizado na busca corresponde à média entre o \textit{embedding} da consulta original e os \textit{embeddings} das oito passagens geradas. No Query2Doc, quatro pares de consulta e passagem, amostrados do conjunto de treinamento com semente 42, são utilizados como exemplos para gerar uma nova passagem. Essa passagem é concatenada à consulta original antes da recuperação.
+
+Tanto o HyDE quanto o Query2Doc utilizaram exclusivamente as versões base do recuperador e do gerador. Consequentemente, a comparação direta entre esses métodos e o RFG foi realizada com o Qwen3-Embedding-4B e o Qwen3-8B igualmente sem ajuste fino, assegurando condições experimentais comparáveis quanto aos modelos empregados.
+
+Posteriormente, foi realizado um estudo de ablação com $k=7$ para analisar o efeito da preservação da consulta original na segunda recuperação. Foram comparadas duas configurações: uma que emprega somente o documento gerado como consulta expandida e outra que concatena a consulta original à resposta produzida pelo gerador. Esse experimento permite verificar se a consulta original atua como mecanismo de estabilização, evitando que sua intenção semântica seja diluída pelo texto gerado.
+
+Por fim, investigou-se a interação entre o RFG e os modelos ajustados ao domínio. Foram avaliadas quatro combinações: recuperador base e gerador base; recuperador ajustado e gerador base; recuperador base e gerador ajustado; e recuperador e gerador ajustados. Essa análise permite verificar se a expansão continua sendo útil quando aplicada a um modelo de \textit{embeddings} previamente adaptado e se o ajuste do modelo generativo produz expansões mais eficazes.
+
+A avaliação da recuperação foi realizada por meio do framework MTEB, utilizando o conjunto de documentos retornado na segunda etapa do RFG. A métrica principal adotada foi o nDCG@10, que considera tanto a relevância quanto a posição dos documentos recuperados entre os dez primeiros resultados. Os valores obtidos foram comparados com os da recuperação convencional baseada apenas na consulta original, sem expansão, adotada como \textit{baseline}. Métricas complementares, como MAP@10 e \textit{Recall}@10, também foram registradas, embora a análise apresentada neste capítulo se concentre no nDCG@10.
+
+Os experimentos do RFG encerram-se após a avaliação da segunda recuperação. Não foi realizada uma etapa posterior de geração de respostas finais com os documentos recuperados. Portanto, os resultados apresentados neste capítulo medem a qualidade da recuperação após a expansão, e não o desempenho completo de um pipeline RAG \textit{end-to-end}.
+
+
+\section{Resultados}
+\label{sec:rfg_resultados}
+\subsection{Influência do Número de Documentos na Expansão}
+
+A primeira experimentação analisou a influência do número de documentos fornecidos ao gerador. Para isolar esse efeito, foram utilizadas as versões base do Qwen3-Embedding-4B e do Qwen3-8B. Em todas as configurações, a consulta original foi concatenada à expansão gerada antes da segunda recuperação.
+
+A Figura~\ref{fig:rfg_k} apresenta a variação do nDCG@10 em relação à recuperação convencional para cada valor de $k$. A representação gráfica permite observar a evolução do desempenho à medida que mais documentos são fornecidos ao gerador. A tabela completa, contendo os valores exatos de nDCG@10 e suas respectivas variações, encontra-se no Apêndice~\ref{ap:rfg}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/rfg_k_delta_ndcg10_100.pdf}
+    \caption{Variação do nDCG@10 em relação à recuperação convencional em função do número de documentos utilizados na expansão. Cada linha representa um conjunto de dados, enquanto a linha preta representa a média macro entre os conjuntos com resultados completos.}
+    \label{fig:rfg_k}
+\end{figure}
+
+
+
+O uso de apenas um documento reduziu o desempenho nos quatro conjuntos de dados, resultando em uma variação média de $-3,84$ no nDCG@10. Esse resultado indica que uma única evidência recuperada pode ser insuficiente para produzir uma expansão representativa da necessidade de informação, sobretudo quando o primeiro documento não contempla todos os aspectos da consulta.
+
+Os ganhos começaram a aparecer a partir de $k=3$ e aumentaram com a inclusão de mais documentos. Considerando a média macro entre os quatro conjuntos, $k=7$ apresentou o melhor desempenho geral, com nDCG@10 médio de 68,89 e ganho médio de 3,23 em relação à recuperação convencional. O segundo melhor resultado foi obtido com $k=5$, que alcançou média de 68,49 e ganho médio de 2,83. Assim, $k=7$ mostrou-se o melhor compromisso geral entre os domínios, seguido por $k=5$.
+
+Individualmente, o melhor resultado do BioASQ-RAG foi obtido com $k=5$, enquanto NarrativeQA-RAG e Telco-DPR-RAG apresentaram seus melhores desempenhos com $k=7$. No Qasper-RAG, o desempenho continuou aumentando até $k=10$. Entretanto, como o experimento correspondente a $k=10$ não foi concluído no NarrativeQA-RAG, sua média foi calculada somente sobre três conjuntos e não é diretamente comparável às demais configurações.
+
+\subsection{Comparação com HyDE e Query2Doc}
+
+A segunda análise comparou o RFG com a recuperação convencional, o HyDE e o Query2Doc. Para assegurar uma comparação controlada, todos os métodos utilizaram as versões base do recuperador e do gerador. No caso do RFG, foi selecionado o melhor valor de $k$ observado em cada conjunto na experimentação anterior.
+
+\begin{table}[htbp]
+\caption{Comparação entre os métodos de expansão de consultas, utilizando $k=7$ no RFG (métricas multiplicadas por 100). Os valores entre parênteses representam a variação absoluta do nDCG@10 em relação à recuperação convencional.}
+\label{tab:rfg_baselines}
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Conjunto Adaptado} &
+\textbf{Baseline} &
+\textbf{HyDE} &
+\textbf{Query2Doc} &
+\textbf{RFG ($k=7$)} \\ \midrule
+
+BioASQ-RAG &
+\cellcolor{resultbaseline}78,47 &
+\cellcolor{resultloss}77,29 (-1,18) &
+\cellcolor{resultloss}71,54 (-6,93) &
+\cellcolor{resultgain}\textbf{78,80 (+0,33)} \\
+
+NarrativeQA-RAG &
+\cellcolor{resultbaseline}74,37 &
+\cellcolor{resultloss}69,93 (-4,44) &
+\cellcolor{resultloss}45,05 (-29,31) &
+\cellcolor{resultgain}\textbf{79,35 (+4,99)} \\
+
+Qasper-RAG &
+\cellcolor{resultbaseline}56,84 &
+\cellcolor{resultgain}57,78 (+0,94) &
+\cellcolor{resultloss}7,57 (-49,27) &
+\cellcolor{resultgain}\textbf{62,09 (+5,24)} \\
+
+Telco-DPR-RAG &
+\cellcolor{resultbaseline}52,93 &
+\cellcolor{resultgain}\textbf{55,57 (+2,64)} &
+\cellcolor{resultloss}36,58 (-16,35) &
+\cellcolor{resultgain}55,30 (+2,37) \\ \bottomrule
+
+\end{tabular}
+}
+\end{table}
+
+Com $k=7$, o RFG superou a recuperação sem expansão nos quatro conjuntos de dados. Os ganhos absolutos em nDCG@10 foram de 0,33 no BioASQ-RAG, 4,99 no NarrativeQA-RAG, 5,24 no Qasper-RAG e 2,37 no Telco-DPR-RAG. O maior ganho foi observado no Qasper-RAG, enquanto a melhoria no BioASQ-RAG foi reduzida.
+
+O RFG também superou o Query2Doc nos quatro conjuntos e o HyDE em três deles. A única exceção foi o Telco-DPR-RAG, no qual o HyDE alcançou nDCG@10 de 55,57, ligeiramente superior aos 55,30 obtidos pelo RFG.
+
+O HyDE apresentou comportamento dependente do domínio. Em relação ao \textit{baseline}, foram observados ganhos de 0,94 no Qasper-RAG e de 2,64 no Telco-DPR-RAG, mas perdas de 1,18 no BioASQ-RAG e de 4,44 no NarrativeQA-RAG. Esses resultados mostram que a geração de documentos hipotéticos sem evidências recuperadas não produz melhorias consistentes entre os diferentes domínios.
+
+O Query2Doc reduziu o nDCG@10 nos quatro conjuntos. A maior degradação ocorreu no Qasper-RAG, no qual a métrica passou de 56,84 para 7,57. Portanto, nas condições avaliadas, a passagem gerada a partir dos exemplos do conjunto de treinamento não constituiu uma expansão adequada para a recuperação densa.
+
+De modo geral, os resultados com $k=7$ indicam que o condicionamento do gerador com documentos recuperados do próprio corpus produz expansões mais consistentes do que o HyDE e o Query2Doc. Entretanto, os ganhos variam entre os domínios: são mais expressivos no Qasper-RAG e no NarrativeQA-RAG, reduzidos no BioASQ-RAG e ligeiramente inferiores aos do HyDE no Telco-DPR-RAG.
+
+
+\subsection{Efeito da Preservação da Consulta Original}
+
+O estudo de ablação seguinte avaliou, com $k=7$, se a consulta original deveria ser preservada na entrada da segunda recuperação. Foram comparadas a utilização exclusiva da expansão gerada e a concatenação da consulta original com essa expansão. Inicialmente, essa comparação foi realizada utilizando os modelos base.
+
+\begin{table}[htbp]
+\caption{Efeito da preservação da consulta original para $k=7$ (valores multiplicados por 100). Os valores entre parênteses representam a variação absoluta do nDCG@10 em relação ao uso exclusivo da expansão.}
+\label{tab:rfg_concat_ablation}
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+\textbf{Conjunto Adaptado} &
+\textbf{Somente expansão} &
+\textbf{Consulta + expansão} \\ \midrule
+
+BioASQ-RAG &
+\cellcolor{resultbaseline}78,52 &
+\cellcolor{resultgain}78,80 (+0,28) \\
+
+NarrativeQA-RAG &
+\cellcolor{resultbaseline}79,26 &
+\cellcolor{resultgain}79,35 (+0,10) \\
+
+Qasper-RAG &
+\cellcolor{resultbaseline}61,90 &
+\cellcolor{resultgain}62,09 (+0,19) \\
+
+Telco-DPR-RAG &
+\cellcolor{resultbaseline}55,41 &
+\cellcolor{resultloss}55,30 (-0,11) \\ \bottomrule
+
+\end{tabular}
+\end{table}
+
+
+Com os modelos base e $k=7$, a concatenação da consulta original produziu alterações reduzidas no desempenho. Foram observados ganhos de 0,28 no BioASQ-RAG, 0,10 no NarrativeQA-RAG e 0,19 no Qasper-RAG, enquanto o Telco-DPR-RAG apresentou uma pequena redução de 0,11. Em média, a concatenação aumentou o nDCG@10 em apenas 0,11. Esses resultados indicam que, com o Qwen3-8B base, a expansão gerada preserva grande parte da informação necessária para representar a consulta, não havendo um benefício uniforme em manter explicitamente o texto original.
+
+Embora seu efeito seja marginal com o gerador base, a preservação da consulta original torna-se mais relevante quando o modelo generativo é ajustado ao domínio, conforme apresentado na próxima subseção.
+
+\subsection{Interação com os Modelos Ajustados ao Domínio}
+
+A última experimentação investigou a interação entre o RFG e os modelos adaptados mediante LoRA. Foram avaliadas quatro combinações: recuperador e gerador base; recuperador base e gerador ciente de contexto (CA-FT); recuperador Dense-FT e gerador base; e recuperador Dense-FT e gerador CA-FT. Em todos os casos, utilizou-se $k=7$ e a consulta original foi concatenada à expansão gerada, conforme a estratégia definida nas experimentações anteriores.
+
+A Tabela~\ref{tab:rfg_ft_k7} apresenta os resultados. Os valores entre parênteses correspondem à variação absoluta do nDCG@10 em relação à recuperação convencional realizada com o mesmo recuperador. Assim, as configurações com recuperador base são comparadas ao \textit{baseline} base, enquanto aquelas com recuperador Dense-FT são comparadas ao \textit{baseline} Dense-FT.
+
+\begin{table}[htbp]
+\caption{Interação entre recuperador e gerador no RFG com $k=7$ (valores multiplicados por 100). Nas configurações RFG, a consulta original é concatenada à expansão. Os valores entre parênteses representam a variação absoluta do nDCG@10 em relação à recuperação convencional com o mesmo recuperador.}
+\label{tab:rfg_ft_k7}
+\centering
+\footnotesize
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Recuperador} &
+\textbf{Gerador} &
+\textbf{BioASQ-RAG} &
+\textbf{NarrativeQA-RAG} &
+\textbf{Qasper-RAG} &
+\textbf{Telco-DPR-RAG} \\ \midrule
+
+\multirow{3}{*}{Base}
+& Sem expansão &
+\cellcolor{resultbaseline}78,47 &
+\cellcolor{resultbaseline}74,37 &
+\cellcolor{resultbaseline}56,84 &
+\cellcolor{resultbaseline}52,93 \\
+
+& Base &
+\cellcolor{resultgain}\textbf{78,80 (+0,33)} &
+\cellcolor{resultgain}\textbf{79,35 (+4,99)} &
+\cellcolor{resultgain}\textbf{62,09 (+5,24)} &
+\cellcolor{resultgain}\textbf{55,30 (+2,37)} \\
+
+& CA-FT &
+\cellcolor{resultloss}78,23 (-0,24) &
+\cellcolor{resultgain}77,83 (+3,47) &
+\cellcolor{resultloss}34,17 (-22,68) &
+\cellcolor{resultgain}53,22 (+0,29) \\ \midrule
+
+\multirow{3}{*}{Dense-FT}
+& Sem expansão &
+\cellcolor{resultbaseline}82,64 &
+\cellcolor{resultbaseline}82,35 &
+\cellcolor{resultbaseline}63,71 &
+\cellcolor{resultbaseline}68,67 \\
+
+& Base &
+\cellcolor{resultloss}79,06 (-3,58) &
+\cellcolor{resultgain}85,42 (+3,07) &
+\cellcolor{resultgain}\textbf{66,42 (+2,71)} &
+\cellcolor{resultgain}\textbf{69,73 (+1,06)} \\
+
+& CA-FT &
+\cellcolor{resultloss}\textbf{81,23 (-1,40)} &
+\cellcolor{resultgain}\textbf{85,59 (+3,24)} &
+\cellcolor{resultloss}39,93 (-23,77) &
+\cellcolor{resultloss}68,48 (-0,20) \\ \bottomrule
+
+\end{tabular}
+}
+\end{table}
+
+
+Quando o recuperador e o gerador permaneceram sem ajuste fino, o RFG melhorou o nDCG@10 nos quatro conjuntos. Os ganhos foram de 0,33 no BioASQ-RAG, 4,99 no NarrativeQA-RAG, 5,24 no Qasper-RAG e 2,37 no Telco-DPR-RAG. Portanto, o RFG constitui uma alternativa capaz de melhorar a recuperação sem exigir o treinamento ou a adaptação dos modelos ao domínio.
+
+Apesar desses ganhos, o ajuste fino do recuperador apresentou resultados superiores aos do RFG formado exclusivamente por modelos base. A recuperação convencional com o recuperador Dense-FT alcançou 82,64 no BioASQ-RAG, 82,35 no NarrativeQA-RAG, 63,71 no Qasper-RAG e 68,67 no Telco-DPR-RAG. Esses valores são superiores aos 78,80, 79,35, 62,09 e 55,30 obtidos pelo RFG com recuperador e gerador base. Assim, quando dados de treinamento e recursos computacionais estão disponíveis, o ajuste fino do modelo de \textit{embeddings} constitui a estratégia mais eficaz entre essas duas alternativas isoladas.
+
+Entretanto, o RFG possui a vantagem de operar inteiramente em tempo de inferência. Dessa forma, pode ser aplicado quando não existem dados rotulados para ajuste fino ou quando se deseja melhorar um recuperador base sem modificar seus parâmetros.
+
+O uso do gerador ajustado ao domínio não produziu expansões consistentemente melhores do que as geradas pelo modelo base. Com o recuperador base, o gerador CA-FT apresentou resultados inferiores ao gerador base nos quatro conjuntos. As maiores degradações foram observadas no Qasper-RAG, de 62,09 para 34,17, e no NarrativeQA-RAG, de 79,35 para 77,83.
+
+Com o recuperador Dense-FT, o gerador ajustado produziu pequenas melhorias no BioASQ-RAG e no NarrativeQA-RAG, passando de 79,06 para 81,23 e de 85,42 para 85,59, respectivamente. Contudo, degradou o desempenho no Qasper-RAG, de 66,42 para 39,93, e no Telco-DPR-RAG, de 69,73 para 68,48. Esses resultados mostram que um modelo generativo ajustado para responder a perguntas do domínio não necessariamente produz textos mais adequados para serem utilizados como consultas de recuperação. De modo geral, o gerador base apresentou o comportamento mais estável.
+
+Os resultados também mostram que o RFG pode ser aplicado sobre um recuperador previamente ajustado para ampliar seu desempenho. No NarrativeQA-RAG, a melhor configuração RFG com recuperador Dense-FT alcançou 85,59, representando um ganho de 3,24 em relação ao \textit{baseline} Dense-FT. No Qasper-RAG, o resultado aumentou de 63,71 para 66,42, enquanto no Telco-DPR-RAG passou de 68,67 para 69,73. Assim, o RFG melhorou o recuperador ajustado em três dos quatro conjuntos avaliados.
+
+A exceção foi o BioASQ-RAG. Nesse conjunto, a melhor configuração RFG com recuperador Dense-FT alcançou 81,23, permanecendo 1,40 abaixo da recuperação convencional com o mesmo modelo, cujo nDCG@10 foi de 82,64. Portanto, a combinação entre expansão em tempo de inferência e ajuste fino do recuperador é complementar na maioria dos conjuntos, mas não produz ganhos de forma universal.
+
+
+
+\section{Discussão}
+\label{sec:rfg_discussao}
+Os resultados mostram que o RFG melhora a recuperação convencional quando utiliza modelos base. Com $k=7$, foram obtidos ganhos nos quatro conjuntos, principalmente no Qasper-RAG e no NarrativeQA-RAG. O BioASQ-RAG  apresentou uma melhoria pequena, indicando que o benefício da expansão depende do domínio.
+
+A quantidade de documentos fornecidos ao gerador influenciou diretamente o desempenho. O uso de apenas um documento degradou todos os resultados, enquanto $k=7$ apresentou a melhor média, seguido por $k=5$. Entretanto, o melhor valor variou entre os conjuntos, não existindo um $k$ universalmente ótimo.
+
+O RFG superou o Query2Doc nos quatro conjuntos e o HyDE em três. Isso indica que condicionar a expansão com documentos do próprio corpus é geralmente mais eficaz do que gerar passagens apenas com o conhecimento paramétrico do modelo. Contudo, esse condicionamento não garante factualidade, pois o gerador ainda pode complementar as evidências com conhecimento próprio.
+
+A concatenação da consulta original produziu um ganho médio reduzido com o gerador base. Ainda assim, ela preserva explicitamente a intenção de busca e evita que a segunda recuperação dependa somente do texto gerado.
+
+O ajuste fino do recuperador foi mais eficaz do que o RFG com modelos base. Entretanto, o RFG melhorou o recuperador base nos quatro conjuntos sem exigir treinamento adicional. Quando aplicado ao recuperador Dense-FT, também produziu ganhos no NarrativeQA-RAG, no Qasper-RAG e no Telco-DPR-RAG, demonstrando que expansão e ajuste fino podem ser complementares.
+
+Por outro lado, o gerador CA-FT não produziu melhorias consistentes e foi inferior ao gerador base em várias configurações. Isso sugere que um modelo ajustado para responder a perguntas não está necessariamente preparado para gerar expansões adequadas à recuperação densa.
+
+Como limitações, não foram realizados testes de significância, o resultado de $k=10$ no NarrativeQA-RAG está ausente e o valor de $k$ foi analisado no conjunto de teste. Além disso, os experimentos avaliam somente a recuperação, não sendo possível afirmar que os ganhos de nDCG@10 melhoram diretamente as respostas finais do RAG.
+
+
+% \section{Conclusões}
+\section{Síntese}
+\label{sec:rfg_sintese}
+Este capítulo avaliou o RFG como uma abordagem de expansão fundamentada nos documentos recuperados. Com modelos base e $k=7$, o método melhorou o nDCG@10 nos quatro conjuntos, com ganho médio de 3,23 em relação à recuperação convencional. O RFG também superou o Query2Doc em todos os conjuntos e o HyDE em três deles.
+
+O ajuste fino do recuperador apresentou resultados superiores ao RFG com modelos base. Contudo, o RFG oferece uma alternativa sem treinamento adicional e, quando combinado com um recuperador ajustado, ampliou o desempenho em três dos quatro conjuntos. Em contraste, o ajuste do gerador não garantiu expansões melhores, sendo o gerador base a opção mais estável.
+
+Conclui-se que o RFG é útil tanto para melhorar recuperadores base quanto para complementar recuperadores ajustados, embora seus ganhos dependam do domínio. Trabalhos futuros devem avaliar o \textit{pipeline} RAG completo, selecionar $k$ em validação e medir a significância estatística e o custo computacional do método.

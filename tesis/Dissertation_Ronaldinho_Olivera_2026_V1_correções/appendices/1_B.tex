@@ -1,0 +1,193 @@
+\chapter{Curvas de Treinamento}
+\label{ap:curvas_treinamento}
+
+Este apêndice reúne as curvas utilizadas para monitorar a convergência e selecionar os melhores \textit{checkpoints} dos experimentos.
+
+\section{Ajuste Fino do RAG}
+\label{ap:curvas_capitulo4}
+Esta seção apresenta as curvas dos modelos ajustados no Capítulo~\ref{cap:ajuste}.
+\subsection{Treinamento do Modelo de \textit{Embeddings}}
+\label{ap:curvas_embeddings}
+Nesta subseção são apresentadas a perda de treinamento, a perda de validação e o nDCG@10 de validação dos recuperadores ajustados.
+
+% NarrativeQA
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_narrative_emb_train_loss}
+        \caption{Treino.}
+        \label{fig:narrative_emb_train_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_narrative_emb_eval_loss}
+        \caption{Validação.}
+        \label{fig:narrative_emb_eval_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_narrative_emb_ndcg}
+        \caption{nDCG@10.}
+        \label{fig:narrative_emb_ndcg}
+    \end{subfigure}
+
+    \caption{Ajuste fino do recuperador no NarrativeQA: 1.280 passos e melhor \textit{checkpoint} em 1.150, com nDCG@10 de 0,8110.}
+    \label{fig:narrative_embedding_curves}
+\end{figure}
+
+% BioASQ-Resplit
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_bioasq_emb_train_loss}
+        \caption{Treino.}
+        \label{fig:bioasq_emb_train_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_bioasq_emb_eval_loss}
+        \caption{Validação.}
+        \label{fig:bioasq_emb_eval_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_bioasq_emb_ndcg}
+        \caption{nDCG@10.}
+        \label{fig:bioasq_emb_ndcg}
+    \end{subfigure}
+
+    \caption{Ajuste fino do recuperador no BioASQ-Resplit: 1.150 passos e melhor \textit{checkpoint} em 1.050, com nDCG@10 de 0,8295.}
+    \label{fig:bioasq_embedding_curves}
+\end{figure}
+
+
+% QASPER
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_qasper_emb_train_loss}
+        \caption{Treino.}
+        \label{fig:qasper_emb_train_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_qasper_emb_eval_loss}
+        \caption{Validação.}
+        \label{fig:qasper_emb_eval_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_qasper_emb_ndcg}
+        \caption{nDCG@10.}
+        \label{fig:qasper_emb_ndcg}
+    \end{subfigure}
+
+    \caption{Ajuste fino do recuperador no QASPER: 150 passos e melhor \textit{checkpoint} em 120, com nDCG@10 de 0,1366.}
+    \label{fig:qasper_embedding_curves}
+\end{figure}
+
+% Telco-DPR
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_telco_emb_train_loss}
+        \caption{Treino.}
+        \label{fig:telco_emb_train_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_telco_emb_eval_loss}
+        \caption{Validação.}
+        \label{fig:telco_emb_eval_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/anex_2_telco_emb_ndcg}
+        \caption{nDCG@10.}
+        \label{fig:telco_emb_ndcg}
+    \end{subfigure}
+
+    \caption{Ajuste fino do recuperador no Telco-DPR: 80 passos e melhor \textit{checkpoint} em 70, com nDCG@10 de 0,6732.}
+    \label{fig:telco_embedding_curves}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Treinamento do Modelo Generativo com Contexto RAG}
+\label{ap:curvas_gerador}
+Nesta subseção são apresentadas as perdas de treinamento e validação dos modelos generativos ajustados com contexto RAG.
+
+\begin{figure}[H]
+    \centering
+    \footnotesize
+
+    \begin{tabular}{
+        c
+        @{\hspace{0.02\textwidth}}
+        c
+        @{\hspace{0.02\textwidth}}
+        c
+    }
+        & \textbf{Treinamento} & \textbf{Validação} \\[0.3em]
+
+        \textbf{NarrativeQA} &
+        \includegraphics[width=0.29\textwidth]
+        {images/anex_2_narrative_gen_train_loss} &
+        \includegraphics[width=0.29\textwidth]
+        {images/anex_2_narrative_gen_eval_loss} \\[0.4em]
+
+        \textbf{BioASQ-Resplit} &
+        \includegraphics[width=0.29\textwidth]
+        {images/anex_2_bioasq_gen_train_loss} &
+        \includegraphics[width=0.29\textwidth]
+        {images/anex_2_bioasq_gen_eval_loss} \\[0.4em]
+
+        \textbf{QASPER} &
+        \includegraphics[width=0.29\textwidth]
+        {images/anex_2_qasper_gen_train_loss} &
+        \includegraphics[width=0.3\textwidth]
+        {images/anex_2_qasper_gen_eval_loss} \\[0.4em]
+
+        \textbf{Telco-DPR} &
+        \includegraphics[width=0.29\textwidth]
+        {images/anex_2_telco_gen_train_loss} &
+        \includegraphics[width=0.29\textwidth]
+        {images/anex_2_telco_gen_eval_loss}
+    \end{tabular}
+
+    \caption{Curvas do ajuste fino dos modelos generativos. Os melhores
+    \textit{checkpoints} foram: NarrativeQA, 1.000/1.400 (perda 0,9738);
+    BioASQ-Resplit, 370/450 (1,0483); QASPER, 210/290 (1,2768); e
+    Telco-DPR, 120/200 (0,6854).}
+    \label{fig:generator_training_curves}
+\end{figure}
+
+

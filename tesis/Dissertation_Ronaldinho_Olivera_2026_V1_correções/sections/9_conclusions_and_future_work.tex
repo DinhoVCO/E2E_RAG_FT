@@ -1,0 +1,79 @@
+\chapter{Conclusão}
+\label{cap:conclusoes}
+
+A crescente adoção de sistemas de Geração Aumentada por Recuperação (\textit{Retrieval-Augmented Generation}, RAG) em aplicações científicas, industriais e corporativas tem ampliado a demanda por mecanismos capazes de adaptar esses sistemas a domínios especializados. Embora modelos de linguagem de grande escala apresentem capacidades generalistas expressivas, sua aplicação em contextos com terminologia técnica, conhecimento altamente especializado e requisitos rigorosos de veracidade factual permanece um desafio relevante. Conforme discutido no Capítulo~\ref{cap:1_introducao}, a adaptação de sistemas RAG envolve dificuldades associadas tanto à recuperação eficaz de evidências relevantes quanto à utilização adequada dessas evidências durante a geração de respostas, problemas frequentemente agravados por fenômenos como alucinações, incompatibilidade vocabular (\textit{vocabulary mismatch}) e desvio da consulta (\textit{query drift}).
+
+Esta dissertação investigou essas limitações sob a perspectiva do ajuste fino individual e ciente do contexto dos componentes recuperador e gerador. Para isso, foram propostas e avaliadas diferentes estratégias voltadas à adaptação de sistemas RAG a domínios especializados, abrangendo desde a construção de um \textit{benchmark} padronizado para avaliação fim a fim, passando pelo ajuste fino ciente do contexto de modelos recuperadores e geradores, até o desenvolvimento de métodos de expansão de consultas fundamentados em evidências recuperadas e de representações densas contextualizadas para recuperação semântica. Os resultados obtidos demonstraram que abordagens que incorporam explicitamente o contexto ao processo de adaptação são capazes de melhorar simultaneamente a qualidade da recuperação e da geração, contribuindo para sistemas mais precisos e robustos.
+
+Este capítulo consolida os principais resultados alcançados nesta dissertação. Inicialmente, a Seção~\ref{sec:conclusao_contribuicoes} sintetiza as contribuições científicas e técnicas decorrentes da pesquisa e discute o atendimento dos objetivos propostos. Em seguida, a Seção~\ref{sec:conclusao_producao} apresenta a produção científica resultante do trabalho desenvolvido. As principais limitações metodológicas e experimentais são discutidas na Seção~\ref{sec:conclusao_limitacoes}. Por fim, a Seção~\ref{sec:conclusao_futuro} descreve perspectivas de pesquisa que podem ampliar e aprofundar os resultados obtidos.
+
+
+% Este capítulo consolida os principais resultados alcançados nesta dissertação. Inicialmente, a Seção~\ref{sec:conclusao_contribuicoes} sintetiza as contribuições científicas e técnicas decorrentes da pesquisa e discute o atendimento dos objetivos propostos. Em seguida, a Seção~\ref{sec:conclusao_producao} apresenta a produção científica resultante do trabalho desenvolvido. As principais limitações metodológicas e experimentais são discutidas na Seção~\ref{sec:conclusao_limitacoes}. Por fim, a Seção~\ref{sec:conclusao_futuro} descreve perspectivas de pesquisa que podem ampliar e aprofundar os resultados obtidos.
+
+
+\section{Síntese das Contribuições}
+\label{sec:conclusao_contribuicoes}
+
+
+Esta pesquisa abordou o problema crítico da adaptação eficiente, precisa e integrada de sistemas de Geração Aumentada por Recuperação (RAG) a domínios especializados. Ao longo desta dissertação, demonstrou-se que o dilema tradicional entre o uso isolado de RAG ou o ajuste fino (\textit{fine-tuning}, FT) constitui uma falsa dicotomia. Em seu lugar, os resultados obtidos confirmam a Hipótese Central de que o ajuste fino individual e ciente do contexto dos modelos recuperador e gerador (\textit{Context-Aware FT}) maximiza tanto a precisão da busca semântica quanto a veracidade factual da geração, reduzindo sensivelmente a ocorrência de alucinações e o desvio da consulta (\textit{query drift}) em domínios com terminologia complexa.
+
+A evolução metodológica desenvolvida ao longo do trabalho permitiu o cumprimento exaustivo dos Objetivos Específicos estabelecidos no início da investigação:
+
+\begin{itemize}
+    \item \textbf{OE1.} Construiu-se e disponibilizou-se o \textit{E2E-RAGBench}, um suite de avaliação padronizado que expande as estruturas consolidadas do BEIR e MTEB através da adaptação dos conjuntos de dados \textit{Qasper-RAG}, \textit{BioASQ-RAG}, \textit{NarrativeQA-RAG} e \textit{Telco-DPR-RAG}, fornecendo corpora brutos para indexação, anotações de evidência a nível de passagem, respostas de referência e partições disjuntas por consulta para avaliação integrada.
+    
+    \item \textbf{OE2.} Desenvolveu-se e avaliou-se uma estratégia de ajuste fino modular para sistemas RAG, realizando o treinamento individualizado do modelo de embeddings (\textit{Qwen3-Embedding-4B}) via aprendizado contrastivo e do modelo gerador (\textit{Qwen3-8B}) via SFT ciente de contexto alimentado por volumes variáveis de documentos, capacitando o gerador a utilizar evidências relevantes e ignorar ruídos sem perder a sua capacidade \textit{zero-shot}.
+    
+    \item \textbf{OE3.} Investigou-se e validou-se o framework \textit{RFG (Retrieval-Feedback-Grounded)} como uma abordagem de expansão de consultas livre de treinamento, demonstrando que a utilização das passagens inicialmente recuperadas como âncora contextual (\textit{Pseudo-Relevance Feedback}) orienta os SLMs na geração de expansões fundamentadas, superando estratégias puramente paramétricas como HyDE e Query2Doc.
+    
+    \item \textbf{OE4.} Treinou-se um modelo de embeddings ciente de contexto capaz de processar a consulta em conjunto com os documentos recuperados no primeiro estágio, gerando representações vetoriais altamente contextualizadas que realizam o enriquecimento semântico diretamente no espaço latente denso, eliminando o custo computacional e a latência de invocar um LLM generativo externo.
+\end{itemize}
+
+Os objetivos específicos foram desenvolvidos de forma sequencial e complementar, de modo que cada etapa estabeleceu fundamentos para a etapa subsequente. Inicialmente, o \textbf{OE1} estabeleceu o \textit{E2E-RAGBench} como infraestrutura de avaliação necessária para caracterizar e comparar o desempenho de sistemas RAG em diferentes domínios especializados. A partir dessa base experimental, o \textbf{OE2} investigou a adaptação dos componentes recuperador e gerador por meio de estratégias de ajuste fino, estabelecendo os fundamentos para a especialização integrada do \textit{pipeline} RAG. Na sequência, o \textbf{OE3} ampliou essa investigação ao explorar a expansão de consultas fundamentada nas evidências recuperadas, permitindo analisar alternativas de adaptação que não dependem de treinamento adicional. Por fim, o \textbf{OE4} avançou essa linha de investigação ao incorporar diretamente a informação contextual às representações densas do modelo de embeddings, buscando transferir para o espaço latente parte do enriquecimento semântico obtido por abordagens generativas. Dessa forma, os resultados apresentados ao longo dos capítulos não constituem contribuições isoladas, mas etapas complementares de uma investigação progressiva sobre diferentes mecanismos de adaptação de sistemas RAG a domínios especializados.
+
+\section{Disseminação dos Resultados}
+\label{sec:conclusao_producao}
+
+
+Esta dissertação resultou na publicação dos seguintes artigos científicos:
+
+\begin{enumerate}
+
+    \item \textbf{OLIVERA, R. V. C.}; SOUZA, A. M.; DOS REIS, J. C. 2026. Enhancing Dense Retrieval Robustness via Grounded Multi-Query Expansion: Extensive Assessment of the RFG Framework. Communications in Computer and Information Science, Springer (Capítulo de livro a ser publicado).
+    
+    \item \textbf{OLIVERA, R. V. C.}; SOUZA, A. M.; DOS REIS, J. C. 2025. RFG Framework: Retrieval-Feedback-Grounded Multi-Query Expansion. Proceedings of the 17th International Joint Conference on Knowledge Discovery, Knowledge Engineering and Knowledge Management (IC3K). 17th International Conference on Knowledge Discovery and Information Retrieval (KDIR'25). Marbella, Spain.  %https://www.scitepress.org/Papers/2025/138369/138369.pdf
+    
+    \item \textbf{OLIVERA, R. V. C.}; SANTOS, F. A.; SOUZA, A. M.; DOS REIS, J. C. 2025. Aprimorando Geração Aumentada por Recuperação via Ajuste Fino Sequencial de Modelos de Linguagem Pequenos. Anais do XXXVIII Simpósio Brasileiro de Bancos de Dados (SBBD'25). Fortaleza, Brazil. %https://sol.sbc.org.br/index.php/sbbd/article/view/37242/37025
+\end{enumerate}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Limitações}
+\label{sec:conclusao_limitacoes}
+
+Para a adequada interpretação dos resultados alcançados, devem ser consideradas algumas limitações metodológicas do estudo. No tocante ao domínio Telco-DPR-RAG, a elevada sobreposição entre os documentos relevantes das partições de treino e teste pode induzir a um efeito de memorização por parte do modelo de embeddings, o que exige cautela ao extrapolar os ganhos isolados de recuperação nesse conjunto. Além disso, devido à propensão de modelos menores a apresentarem falhas de formatação quando empregados como avaliadores automatizados, as métricas do componente generativo focaram-se em algoritmos tradicionais e determinísticos de Processamento de Linguagem Natural, tais como ROUGE e BLEU, não medindo diretamente a fidelidade factual por meio de LLMs de grande escala como juízes. 
+
+Não foi realizada uma avaliação sistemática do custo computacional e operacional das abordagens estudadas. Aspectos como latência de inferência, consumo de memória de GPU, tempo de processamento e custo associado à execução dos modelos não foram considerados de forma conjunta na análise experimental. Essa limitação restringe a avaliação da relação entre desempenho e custo das diferentes configurações investigadas, especialmente em cenários nos quais os recursos computacionais e os requisitos de tempo de resposta constituem fatores relevantes para a implantação de sistemas RAG.
+
+Por fim, a validação experimental esteve concentrada em textos científicos e técnicos no idioma inglês, sendo necessária a verificação da generalização destas abordagens para dados não estruturados complexos e outros idiomas.
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Perspectivas Futuras}
+\label{sec:conclusao_futuro}
+
+A partir dos resultados obtidos nesta dissertação, identificam-se diversas oportunidades para o desdobramento e a continuidade desta pesquisa. Uma das principais frentes consiste no desenvolvimento de mecanismos de seleção dinâmica do número de documentos de contexto ($k$), permitindo que o sistema ajuste adaptativamente a quantidade de evidências fornecidas ao segundo estágio da recuperação ou ao gerador de acordo com o grau de ambiguidade e complexidade informacional da consulta. Nesse contexto, pretende-se também investigar o uso de múltiplas instruções de representação em modelos de embeddings cientes de contexto, capacitando-os a gerar representações vetoriais orientadas a diferentes perspectivas semânticas, como resumo, documento hipotético ou resposta direta. Essa abordagem busca incorporar diretamente no espaço vetorial denso parte da capacidade de desambiguação atualmente obtida por métodos generativos de expansão de consultas.
+
+A contextualização explorada neste trabalho também pode ser estendida para além da consulta, alcançando a própria etapa de indexação do corpus. Embora esta dissertação tenha se concentrado principalmente no enriquecimento contextual da consulta durante a recuperação, a representação dos documentos pode igualmente beneficiar-se de informações provenientes de seu contexto de origem. Nesse sentido, pretende-se investigar estratégias capazes de preservar relações semânticas e referenciais entre segmentos de texto, reduzindo a fragmentação introduzida pelo processo de particionamento dos documentos. Essa extensão permitiria avaliar se a incorporação do contexto documental durante a geração dos embeddings pode produzir representações mais robustas e melhorar a recuperação de passagens em cenários nos quais a informação relevante depende de relações estabelecidas ao longo do documento.
+
+O próprio processo de treinamento dos modelos de embeddings cientes de contexto representa um campo amplo para investigações futuras. Permanecem em aberto questões relacionadas ao impacto de diferentes configurações de treinamento, incluindo tamanho de lote (\textit{batch size}), número de épocas, estratégias de amostragem de exemplos negativos difíceis (\textit{hard negatives}) e funções de perda contrastiva. Particularmente, mostra-se relevante investigar o efeito do comprimento do contexto utilizado durante o treinamento, comparando estratégias baseadas em contextos curtos, longos e de tamanho variável, e avaliando seus efeitos sobre a capacidade de generalização, a robustez da recuperação e o custo computacional da solução.
+
+A adoção dessas abordagens em ambientes reais demanda ainda uma compreensão mais aprofundada de seus requisitos computacionais. Dessa forma, estudos futuros poderão quantificar de maneira sistemática métricas como latência ponta a ponta, consumo de memória GPU, utilização de recursos computacionais e vazão de processamento. Tais análises permitirão comparar o pipeline contextual de dois estágios com abordagens baseadas em expansão generativa explícita, mensurando os benefícios decorrentes da redução ou eliminação de chamadas adicionais a modelos de linguagem durante a recuperação.
+
+A ampliação do escopo experimental constitui igualmente uma etapa natural da evolução desta pesquisa. Pretende-se expandir o \textit{benchmark} E2E-RAGBench por meio da incorporação de novos domínios especializados, idiomas e modalidades de dados. Em particular, considera-se promissora a inclusão de coleções multimodais compostas por tabelas, diagramas, gráficos, imagens técnicas e documentos visualmente ricos, aproximando os cenários experimentais de aplicações reais encontradas em ambientes científicos e industriais. Adicionalmente, pretende-se complementar as métricas automáticas atualmente empregadas com avaliações humanas conduzidas por especialistas de domínio e com métricas de fidelidade factual apoiadas por modelos de linguagem de grande escala na configuração \textit{LLM-as-a-Judge}, proporcionando uma análise mais abrangente da qualidade das respostas geradas.
+
+
+
+
+% A partir das conclusões e limitações identificadas nesta dissertação, projetam-se diversas oportunidades para o desdobramento e a continuidade desta pesquisa. Uma das principais frentes consiste no desenvolvimento de mecanismos de seleção dinâmica do número de documentos de contexto ($k$), permitindo que o sistema ajuste adaptativamente a quantidade de evidências fornecidas ao segundo estágio da recuperação ou ao gerador com base na ambiguidade da consulta. Planeja-se também investigar a destilação do conhecimento proveniente das expansões explícitas do framework RFG diretamente para o modelo de embeddings ciente de contexto, unificando a capacidade de raciocínio da expansão generativa no próprio espaço vetorial denso. Outra direção relevante reside na condução de estudos rigorosos sobre a latência ponta a ponta, consumo de memória GPU e vazão de processamento do pipeline contextual de dois estágios frente às abordagens generativas. Por fim, pretende-se expandir o E2E-RAGBench com a inclusão de novos domínios técnicos multilíngues e multimodais, bem como incorporar avaliações humanas e métricas de fidelidade factual apoiadas por LLMs de grande escala para complementar as análises de geração.

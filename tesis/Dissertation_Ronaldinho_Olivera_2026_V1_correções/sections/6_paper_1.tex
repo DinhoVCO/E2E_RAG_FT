@@ -1,0 +1,745 @@
+\chapter{Ajuste Fino Modular e Ciente de Contexto para Sistemas RAG}
+\label{cap:ajuste}
+
+% \section{Introdução}
+
+Os sistemas de RAG estabeleceram-se como uma das principais estratégias para mitigar a ocorrência de alucinações em LLMs, ancorando a geração de texto em evidências extraídas de bases de conhecimento externas~\cite{Leveraging-Fine-Tuned-3GPP, gao2024retrievalaugmentedgenerationlargelanguage, lewis2021retrievalaugmentedgenerationknowledgeintensivenlp}. No entanto, a implementação convencional de arquiteturas RAG baseadas em modelos genéricos enfrenta limitações significativas quando aplicada a domínios especializados~\cite{10978393}. Quando o modelo recuperador não é adaptado ao domínio de aplicação, o fenômeno da incompatibilidade de vocabulário (\textit{vocabulary mismatch}) e a descontinuidade de distribuição terminológica resultam em uma extração ineficaz de documentos relevantes~\cite{Vega2026RFG}. Consequentemente, a introdução de passagens irrelevantes ou ruidosas no contexto (combinada com a falta de especialização do próprio modelo gerador) induz o sistema à geração de respostas incorretas ou factualmente não fundamentadas~\cite{fan2024surveyragmeetingllms}. Para contornar essa fragilidade, a especialização dedicada dos componentes do RAG via técnicas de FT apresenta-se como uma solução viável~\cite{sbbd}.
+
+Este capítulo atende ao Objetivo Específico \textbf{OE2} e avalia o FT dos componentes de sistemas RAG em domínios fechados. Em nosso trabalho anterior~\cite{sbbd}, investigamos os ganhos associados à otimização conjunta dos componentes de RAG em relação ao modelo genérico sem adaptação (\textit{vanilla RAG}). O estudo demonstrou que o FT do modelo de \textit{embeddings} combinado ao FT do modelo gerador, empregando técnicas de PEFT, proporciona melhorias no desempenho do sistema e capacita o modelo gerador a utilizar de forma mais eficaz o contexto recuperado.
+
+Este capítulo expande essa abordagem, propondo uma otimização modular e individualizada, por meio de ensaios experimentais padronizados sobre os quatro subconjuntos do E2E-RAGBench proposto no Capítulo~\ref{cap:benchmark}: Qasper-RAG~\cite{dasigi-etal-2021-dataset}, BioASQ-RAG~\cite{muller_bioasq_2015}, NarrativeQA-RAG~\cite{narrativeqa} e Telco-DPR-RAG~\cite{10978393}. A metodologia utiliza SLMs de arquitetura \textit{decoder-only}, adotando especificamente o modelo \texttt{Qwen3-Embedding-4B}~\cite{zhang2025qwen3embeddingadvancingtext} como codificador denso e o modelo \texttt{Qwen3-8B}~\cite{yang2025qwen3technicalreport} como gerador textual. Por meio do método LoRA~\cite{hu2022lora}, criando adaptadores modulares para cada modelo e domínio. Essa abordagem viabiliza a especialização nas tarefas de recuperação e geração de respostas com menor custo computacional, preservando o conhecimento pré-treinado da arquitetura base e proporcionando adaptação ao domínio alvo.
+
+Este capítulo estende o trabalho desenvolvido anteriormente~\cite{sbbd}, avançando de uma estratégia de FT sequencial para uma abordagem de FT modular e independente. Dessa forma, os componentes de recuperação e geração são otimizados em paralelo, sem dependência direta entre as etapas de treinamento. Ademais, expande-se a abordagem de treinamento ciente de contexto (\textit{context-aware fine-tuning}) do gerador: o modelo é exposto durante o treinamento a uma quantidade variável de contexto, aprendendo a sintetizar respostas ancoradas em evidências sem perder a capacidade de responder a consultas na ausência de contexto recuperado. Essa estratégia é comparada diretamente ao ajuste fino tradicional sem contexto (\textit{context-free fine-tuning} ou SFT padrão).
+
+Os resultados experimentais demonstram que a especialização individualizada de ambos os componentes resulta em um desempenho superior do \textit{pipeline} RAG integrado. Dentre os dois módulos, o FT do modelo gerador constitui o fator que proporciona o maior ganho relativo no sistema. Adicionalmente, a estratégia de FT ciente de contexto mostra-se mais eficaz que o ajuste tradicional sem contexto, tanto no regime RAG quanto na geração sem recuperação. Esse aumento de eficácia, contudo, implica um maior custo computacional, decorrente do tempo de treinamento prolongado e da maior alocação de memória da GPU, justificado pelo maior comprimento das sequências processadas com o contexto longo.
+
+A estrutura deste capítulo organiza-se da seguinte forma: a Seção~\ref{sec:4_relacionados} revisa os trabalhos relacionados; a Seção~\ref{sec:4_metodologia} detalha a metodologia de treinamento modular e ciente de contexto; a Seção~\ref{sec:4_procedimentos} descreve os procedimentos experimentais; a Seção~\ref{sec:4_resultados} apresenta os resultados quantitativos obtidos na recuperação, na geração e no \textit{pipeline} integrado; a Seção~\ref{sec:4_discussao} discute os achados e as suas implicações; e a Seção~\ref{sec:4_conclusoes} sintetiza as conclusões do capítulo.
+
+\section{Trabalhos Relacionados}
+\label{sec:4_relacionados}
+
+Diversos trabalhos têm investigado a adaptação de sistemas RAG para domínios especializados, nos quais a complexidade terminológica e a especificidade documental desafiam modelos de propósito geral. No setor de telecomunicações, Maatouk et al.~\cite{TeleQnA} demonstraram que a inclusão de contexto externo eleva o desempenho de LLMs em especificações técnicas, estabelecendo o conjunto TeleQnA para essa avaliação sem a realização de FT. Para lidar com normas padronizadas do 3GPP, Bornea et al.~\cite{Telco-RAG} propuseram o \textit{framework} Telco-RAG, focado em otimizações do mecanismo de busca via ajuste de tamanho de fragmentos (\textit{chunks}), roteamento de memória e expansão de consultas com dicionários técnicos. Saraiva et al.~\cite{10978393} exploraram a recuperação em dados híbridos (textos e tabelas) no conjunto Telco-DPR utilizando um modelo de recuperação densa hierárquica (DHR). Em uma perspectiva multidomínio, Cheng et al.~\cite{cheng2024adaptinglargelanguagemodels} abordaram a adaptação de LLMs a contextos biomédicos, financeiros e jurídicos por meio de tarefas contínuas de compreensão leitora.
+
+Apesar dos benefícios do RAG, a implantação operacional de LLMs envolve custos computacionais e consumo energético elevados. Para contornar essas restrições, a literatura recente passou a investigar o emprego de SLMs. Piovesan et al.~\cite{10817162} avaliaram o modelo Phi-2 no domínio de telecomunicações, demonstrando que a integração do RAG a SLMs permite atingir métricas de desempenho competitivas em relação a modelos de grande escala (como o GPT-3.5), viabilizando a aplicação em ambientes com recursos restritos, embora mantendo os componentes de recuperação e geração em regime pré-treinado sem adaptação. Para especializar SLMs com eficiência, técnicas de PEFT — em particular LoRA~\cite{hu2022lora}, passaram a ser adotadas. Erak et al.~\cite{Leveraging-Fine-Tuned-3GPP} aplicaram LoRA para ajustar o Phi-2 como um modelo especialista em normas 3GPP, mitigando o sobreajuste em \textit{corpora} reduzidos. De forma análoga, Sariturk et al.~\cite{sariturk2024efficientlearningcontentretrieval} utilizaram a variante quantizada QLoRA para adaptar modelos da família Phi em tarefas de recuperação de conteúdo educacional corporativo, visando reduzir a alocação de memória durante o treinamento.
+
+No entanto, a otimização de sistemas RAG em domínios fechados é frequentemente abordada de forma parcial na literatura, priorizando-se a adaptação exclusiva do módulo gerador. Rosenthal et al.~\cite{rosenthal-etal-2025-clapnq} executaram o ajuste fino completo (\textit{full fine-tuning}) do gerador sob a premissa de um cenário de busca ideal, no qual as passagens de referência relevantes (\textit{gold passages}) estão garantidamente presentes no contexto fornecido, uma condição que desconsidera o ruído inerente à etapa de recuperação em cenários reais. Para preparar o modelo gerador diante de imperfeições da busca, Zhang et al.~\cite{zhang2024raft} propuseram o método RAFT (\textit{Retrieval Augmented Fine-Tuning}), que treina o modelo gerador exposto a uma mistura de documentos relevantes e irrelevantes, capacitando-o a ignorar passagens ruidosas e a citar trechos exatos para fundamentar a resposta. Na vertente de otimização conjunta, Lin et al.~\cite{lin2024radit} desenvolveram o RA-DIT, que aplica um ajuste duplo de instruções para atualizar separadamente o gerador e o recuperador; contudo, a abordagem destina-se primariamente a modelos de grande escala operando em domínios de conhecimento abertos. Adicionalmente, Olivera et al.~\cite{sbbd} investigaram o FT de ambos os componentes em sistemas RAG baseados em SLMs, utilizando uma estratégia de treinamento sequencial e acoplado entre as etapas de recuperação e geração.
+
+Em contraste com as abordagens sintetizadas na Tabela~\ref{tab:comparacao_ft_rag}, este capítulo propõe o aprimoramento modular, individual e paralelo de ambos os componentes do \textit{pipeline} RAG para domínios especializados. A metodologia desenvolvida desacopla o treinamento do módulo de recuperação e do módulo gerador: o modelo de representação vetorial (\texttt{Qwen3-Embedding-4B}) é otimizado de forma autônoma via aprendizado contrastivo sobre pares consulta–documento, enquanto o modelo gerador (\texttt{Qwen3-8B}) é adaptado via SFT ciente de contexto (\textit{context-aware}) empregando adaptadores LoRA. Como a etapa generativa é treinada expondo o modelo a conjuntos dinâmicos e variáveis de contexto (incluindo ruído e instâncias sem contexto), elimina-se a dependência estrita do estado de ajuste prévio do recuperador. Esta estratégia permite o treinamento independente dos componentes, reduzindo gargalos computacionais e fornecendo uma arquitetura flexível, escalável e precisa para a operação de sistemas RAG em \textit{corpora} fechados de alta complexidade técnica.
+
+\begin{table}[htbp]
+\caption{Comparação das estratégias de ajuste fino aplicadas a sistemas RAG.}
+\label{tab:comparacao_ft_rag}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{Xccccc}
+\toprule
+\textbf{Trabalho} &
+\textbf{\begin{tabular}[c]{@{}c@{}}Recuperador\\ Ajustado\end{tabular}} &
+\textbf{\begin{tabular}[c]{@{}c@{}}Gerador\\ Ajustado\end{tabular}} &
+\textbf{\begin{tabular}[c]{@{}c@{}}FT Modular\\ e Independente\end{tabular}} &
+\textbf{\begin{tabular}[c]{@{}c@{}}Contexto\\ Variável/Ruidoso\end{tabular}} &
+\textbf{\begin{tabular}[c]{@{}c@{}}SLM\end{tabular}} \\ \midrule
+
+Piovesan et al.~\cite{10817162}
+& \xmark
+& \xmark
+& \xmark
+& \xmark
+& \cmark \\
+
+Erak et al.~\cite{Leveraging-Fine-Tuned-3GPP}
+& \xmark
+& \cmark
+& \xmark
+& \xmark
+& \cmark \\
+
+Sariturk et al.~\cite{sariturk2024efficientlearningcontentretrieval}
+& \xmark
+& \cmark
+& \xmark
+& \xmark
+& \cmark \\
+
+Rosenthal et al.~\cite{rosenthal-etal-2025-clapnq}
+& \xmark
+& \cmark
+& \xmark
+& \xmark
+& \xmark \\
+
+RAFT~\cite{zhang2024raft}
+& \xmark
+& \cmark
+& \xmark
+& \cmark
+& \xmark \\
+
+RA-DIT~\cite{lin2024radit}
+& \cmark
+& \cmark
+& \xmark
+& \xmark
+& \xmark \\
+
+\textbf{Nosso estudo prévio}~\cite{sbbd}
+& \cmark
+& \cmark
+& \xmark
+& \xmark
+& \cmark \\
+
+\textbf{Este trabalho}
+& \textbf{\cmark}
+& \textbf{\cmark}
+& \textbf{\cmark}
+& \textbf{\cmark}
+& \textbf{\cmark} \\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+% \section{Metodologia}
+\section{Método de Solução}
+\label{sec:4_metodologia}
+
+A metodologia de \textit{RAG Fine-Tuning} segue uma sequência modular em quatro etapas, executada de forma independente para cada um dos quatro domínios do \textit{benchmark}. A Figura~\ref{fig:4-fluxo_metodologia} ilustra o fluxo metodológico completo. Na primeira etapa, realiza-se o FT contrastivo do modelo recuperador (\texttt{Qwen3-Embedding-4B}). Na segunda etapa, treina-se o modelo gerador (\texttt{Qwen3-8B}) via SFT com contexto RAG variável. Na terceira etapa, integram-se os componentes no \textit{pipeline} RAG: o recuperador indexa o \textit{corpus} e recupera os \textit{top}-10 documentos por consulta; o gerador recebe os \textit{top}-5 no \textit{prompt} e produz a resposta final. Na quarta etapa, avaliam-se separadamente o desempenho de recuperação, o desempenho de geração e o desempenho do \textit{pipeline} completo.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[scale=0.38]{images/cap4_pipeline.pdf}
+    \caption{Etapas do \textit{pipeline} de processamento e padronização.}
+    \label{fig:4-fluxo_metodologia}
+\end{figure}
+
+Os experimentos utilizam os conjuntos de dados definidos no \textit{benchmark} padronizado apresentado no Capítulo~\ref{cap:benchmark}, avaliando quatro domínios de domínio fechado: Qasper-RAG (literatura científica de PLN), BioASQ-RAG (biomedicina), NarrativeQA-RAG (narrativa) e Telco-DPR-RAG (telecomunicações). Para cada conjunto, empregam-se as partições \texttt{train}, \texttt{dev} e \texttt{test} já estabelecidas, compartilhando o mesmo \textit{corpus} entre elas. A Tabela~\ref{tab:resumo_benchmark} apresenta a visão geral de cada conjunto, tamanho do \textit{corpus} e número de consultas únicas por partição; detalhes sobre construção, adaptação e caracterização estatística encontram-se no referido capítulo.
+
+\subsection{Ajuste Fino do Modelo de Embeddings}
+\label{sec:ajuste_embeddings}
+
+O componente de recuperação foi ajustado separadamente para cada domínio por meio de aprendizado contrastivo supervisionado. Nesta etapa, não foi fornecido contexto adicional à consulta: o treinamento utilizou exclusivamente pares positivos consulta--documento extraídos das anotações de relevância do \textit{benchmark}. O objetivo foi adaptar o espaço vetorial do modelo recuperador para aproximar consultas e documentos relevantes e, simultaneamente, afastar documentos não relevantes.
+
+\subsubsection{Modelo base e configuração LoRA}
+
+O modelo recuperador base foi o \texttt{Qwen/Qwen3-Embedding-4B}, composto por 36 camadas \textit{Transformer} e aproximadamente 4,02 bilhões de parâmetros. Para reduzir o custo computacional do ajuste fino, utilizou-se LoRA~\cite{hu2022lora}. Essa técnica mantém congelados os parâmetros originais do modelo e introduz matrizes treináveis de baixo posto em determinadas projeções lineares.
+
+Os adaptadores LoRA foram inseridos nas projeções de consulta (\texttt{q\_proj}) e valor (\texttt{v\_proj}) do mecanismo de autoatenção em todas as 36 camadas do modelo, seguindo a configuração estrutural recomendada na formulação original da técnica~\cite{hu2022lora}. Para reduzir o custo da busca de hiperparâmetros e manter a comparabilidade com trabalhos recentes de recuperação densa, adotou-se uma configuração amplamente utilizada na literatura composta por posto $r=16$ e fator de escala $\alpha=32$~\cite{lee2025nvembed, 10.1145/3746252.3761254, 10.1007/978-3-031-88720-8_21}. Adicionalmente, empregou-se uma taxa de \textit{dropout} de 0,05 como mecanismo de regularização para mitigar o risco de sobreajuste (\textit{overfitting}) em conjuntos de dados especializados~\cite{Leveraging-Fine-Tuned-3GPP, sbbd}. Por fim, o modelo foi configurado com \texttt{task\_type=\allowbreak FEATURE\_EXTRACTION}, uma vez que o objetivo do ajuste fino consiste em otimizar a qualidade das representações vetoriais produzidas pelo codificador para tarefas de recuperação de informação.
+
+Essa configuração introduziu 5.898.240 parâmetros treináveis. Considerando os parâmetros do modelo base e dos adaptadores, o sistema passou a conter aproximadamente 4,03 bilhões de parâmetros, dos quais apenas cerca de 0,15\% foram atualizados durante o treinamento.
+
+\subsubsection{Construção dos exemplos de treinamento}
+
+Os exemplos foram construídos a partir dos subconjuntos \texttt{queries}, \texttt{qrels} e \texttt{corpus} definidos no Capítulo~\ref{cap:benchmark}. Para cada relação de relevância, foi criado um par positivo $(q_i,d_i^{+})$, em que $q_i$ representa uma consulta e $d_i^{+}$ um documento anotado como relevante. Quando uma consulta possuía múltiplos documentos relevantes, foi produzido um par para cada relação registrada nos \textit{qrels}. As consultas foram formatadas segundo o padrão instrucional do Qwen3-Embedding:
+\begin{lstlisting}[basicstyle=\ttfamily\small, frame=single]
+Instruct: Given a web search query, retrieve relevant
+passages that answer the query
+Query: {consulta}
+\end{lstlisting}
+
+\subsubsection{Função de perda contrastiva}
+O treinamento empregou a função \textit{Cached Multiple Negatives Ranking Loss} (CachedMNRL), implementada pela biblioteca \textit{sentence-transformers}. Considere um lote de treinamento $\mathcal{B}$ composto por $B=|\mathcal{B}|$ pares consulta-documento relevantes,
+
+\begin{equation}
+    \mathcal{B}
+    =
+    \left\{
+        (q_1,d_1^{+}),\ldots,(q_B,d_B^{+})
+    \right\},
+\end{equation}
+
+onde, $q_i$ representa a $i$-ésima consulta do lote, $d_i^{+}$ denota um documento relevante (positivo) associado a essa consulta e $(q_i,d_i^{+})$ corresponde a um par positivo consulta-documento. Para cada consulta $q_i$, o documento $d_i^{+}$ é considerado o exemplo positivo, enquanto os demais documentos $d_j^{+}$ presentes no lote, com $j \neq i$, são utilizados como negativos implícitos.
+
+A perda é definida como:
+\begin{equation}
+    \mathcal{L}_{\mathrm{MNRL}}
+    =
+    -\frac{1}{B}
+    \sum_{i=1}^{B}
+    \log
+    \frac{
+        \exp\left(\gamma\,s(q_i,d_i^{+})\right)
+    }{
+        \displaystyle\sum_{j=1}^{B}
+        \exp\left(\gamma\,s(q_i,d_j^{+})\right)
+    },
+    \label{eq:mnrl_embeddings}
+\end{equation}
+
+em que $s(q_i,d_j) = \cos\left(f_\theta(q_i), f_\theta(d_j)\right)$ representa a similaridade de cosseno entre os vetores de \textit{embeddings} gerados pelo codificador denso $f_\theta$ para a consulta e o documento, e $\gamma=20$ é o fator de escala de temperatura utilizado pela função. A minimização da perda aumenta a similaridade do par positivo correto em relação aos demais documentos do lote.
+
+A variante \textit{cached} permite calcular a perda sobre lotes maiores sem manter simultaneamente todas as ativações na memória. Nos experimentos, os \textit{embeddings} foram codificados em mini-lotes de 32 exemplos e reutilizados no cálculo da perda sobre um lote efetivo de 128 pares. Assim, cada consulta foi contrastada com até 127 negativos implícitos.
+
+Também foi utilizado o amostrador \texttt{NO\_DUPLICATES}, que evita a repetição de textos no mesmo lote. Essa restrição reduz o risco de um documento duplicado ou positivo ser tratado incorretamente como negativo implícito.
+
+
+\subsubsection{Configuração de treinamento}
+
+O treinamento foi realizado com a classe \texttt{SentenceTransformerTrainer}, utilizando precisão \texttt{bfloat16}, taxa de aprendizado de $2\times10^{-5}$ e \textit{warmup ratio} de 0,1. O comprimento máximo das sequências foi limitado a 512 \textit{tokens}. A Tabela~\ref{tab:config_ft_embeddings} apresenta os parâmetros compartilhados pelos quatro treinamentos.
+
+\begin{table}[ht]
+\caption{Configurações gerais do ajuste fino contrastivo do modelo de \textit{embeddings}.}
+\label{tab:config_ft_embeddings}
+\centering
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+\textbf{Configuração} & \textbf{Valor} \\ \midrule
+Modelo base & \texttt{Qwen/Qwen3-Embedding-4B} \\
+Parâmetros do modelo base & 4.021.765.120 \\
+Parâmetros LoRA treináveis & 5.898.240 (aprox.\ 0,15\%) \\
+Camadas adaptadas & \texttt{q\_proj} e \texttt{v\_proj} \\
+Posto LoRA ($r$) & 16 \\
+Fator LoRA ($\alpha$) & 32 \\
+\textit{Dropout} LoRA & 0,05 \\
+Comprimento máximo & 512 \textit{tokens} \\
+Função de perda & CachedMNRL \\
+Função de similaridade & Cosseno \\
+Fator de escala da perda & 20 \\
+Tamanho efetivo do lote & 128 pares \\
+Mini-lote de codificação & 32 exemplos \\
+Amostrador & \texttt{NO\_DUPLICATES} \\
+Taxa de aprendizado & $2\times10^{-5}$ \\
+\textit{Warmup ratio} & 0,1 \\
+Precisão numérica & \texttt{bfloat16} \\
+Limite de \textit{checkpoints} & 3 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+A quantidade de épocas e a periodicidade de avaliação e salvamento foram definidas de acordo com o tamanho de cada conjunto. Como apresentado na Tabela~\ref{tab:config_ft_embeddings_datasets}, Telco-DPR-RAG foi treinado por 20 épocas devido à menor quantidade de exemplos, enquanto os demais conjuntos foram treinados por 10 épocas. Os intervalos de avaliação e salvamento foram mantidos iguais para garantir que todo \textit{checkpoint} armazenado possuísse métricas de recuperação associadas.
+
+\begin{table}[ht]
+\caption{Configurações específicas do treinamento por conjunto de dados.}
+\label{tab:config_ft_embeddings_datasets}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Conjunto Adaptado} &
+\textbf{Épocas} &
+\textbf{Avaliação (passos)} &
+\textbf{Salvamento (passos)} \\ \midrule
+Qasper-RAG         & 10 & 10 & 10 \\
+BioASQ-RAG & 10 & 50 & 50 \\
+NarrativeQA-RAG    & 10 & 50 & 50 \\
+Telco-DPR-RAG      & 20 & 5  & 5 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Avaliação e seleção do modelo}
+
+A seleção do modelo não foi baseada apenas na perda contrastiva, pois essa medida não avalia diretamente a qualidade do ranqueamento sobre o \textit{corpus}. Em cada intervalo de avaliação, utilizou-se o \texttt{InformationRetrievalEvaluator} da biblioteca \textit{sentence-transformers} sobre a partição \texttt{dev}.
+
+O avaliador codificou as consultas e os documentos do \textit{corpus}, ordenou os documentos pela similaridade de cosseno e calculou métricas de Recuperação de Informação a partir dos \textit{qrels}. A métrica principal para seleção foi nDCG@10. Ao final do treinamento, o \textit{checkpoint} com o maior nDCG@10 na partição \texttt{dev} foi automaticamente recarregado e salvo como adaptador final. A partição \texttt{test} permaneceu reservada exclusivamente para a avaliação apresentada na Seção~\ref{sec:4_resultados}.
+
+\subsection{Ajuste Fino do Modelo Gerador}
+\label{sec:ajuste_gerador}
+
+O componente generativo foi ajustado para produzir respostas fundamentadas nos documentos recuperados pelo sistema RAG. Diferentemente do ajuste fino do recuperador, baseado exclusivamente em pares consulta--documento, o treinamento do gerador incorporou explicitamente passagens recuperadas ao \textit{prompt}. O objetivo foi ensinar o modelo a utilizar evidências relevantes, ignorar informações potencialmente ruidosas e responder mesmo quando o contexto recuperado fosse insuficiente.
+
+\subsubsection{Modelo base e configuração LoRA}
+
+O modelo base utilizado foi o \texttt{Qwen/Qwen3-8B}, com aproximadamente 8,19 bilhões de parâmetros. O ajuste fino foi realizado com LoRA~\cite{hu2022lora}, mantendo congelados os pesos originais e treinando adaptadores de baixo posto.
+
+Os adaptadores foram inseridos em todas as projeções lineares das camadas de autoatenção (\texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj} e \texttt{o\_proj}), bem como nas projeções dos blocos MLP (\texttt{gate\_proj}, \texttt{up\_proj} e \texttt{down\_proj}). Embora a formulação original do LoRA tenha concentrado sua avaliação experimental principalmente nas projeções de atenção, os autores demonstram que a aplicação da técnica a múltiplas matrizes de pesos amplia a capacidade expressiva da adaptação e permite aproximar o comportamento do ajuste fino completo à medida que o posto aumenta~\cite{hu2022lora}. Além disso, trabalhos recentes em modelos generativos aplicados a sistemas RAG adotam a inserção conjunta de adaptadores nos módulos de atenção e MLP para aumentar a capacidade de especialização em domínios específicos~\cite{sbbd,sariturk2024efficientlearningcontentretrieval}.
+
+Para reduzir a complexidade da busca de hiperparâmetros e manter consistência com configurações empregadas na literatura, adotou-se o posto $r=16$ e o fator de escala $\alpha=32$~\cite{hu2022lora,sariturk2024efficientlearningcontentretrieval}. Adicionalmente, empregou-se uma taxa de \textit{dropout} de 0,05 como mecanismo de regularização para mitigar o risco de sobreajuste (\textit{overfitting}) em conjuntos de dados de domínio especializado~\cite{sbbd,sariturk2024efficientlearningcontentretrieval}. Por fim, definiu-se o parâmetro \texttt{task\_type=CAUSAL\_LM}, uma vez que o objetivo do ajuste fino consiste na modelagem autoregressiva e geração de texto.
+
+Essa configuração adicionou 43.646.976 parâmetros treináveis. Considerando o modelo e os adaptadores, o sistema passou a conter 8.234.382.336 parâmetros, dos quais aproximadamente 0,53\% foram atualizados durante o treinamento.
+
+\subsubsection{Construção dos exemplos com contexto RAG}
+
+Os exemplos foram construídos a partir de \texttt{queries}, \texttt{answers}, \texttt{retrieved\_docs}, \texttt{qrels} e \texttt{corpus}. Para cada consulta, associou-se a respectiva resposta de referência e realizou-se a seleção dos documentos que comporiam o contexto RAG.
+
+A construção do contexto envolveu dois sorteios sequenciais. Primeiro, selecionou-se uniformemente uma quantidade de documentos entre zero e cinco. Quando o valor sorteado foi zero, o exemplo foi construído sem contexto. Quando o valor foi superior a zero, selecionaram-se os primeiros documentos do ranqueamento até atingir a quantidade sorteada, preservando sua ordem original.
+
+Em seguida, somente para os exemplos com contexto, aplicou-se uma probabilidade de 70\% de garantir a presença de pelo menos uma passagem relevante. Caso os documentos selecionados não contivessem uma passagem indicada nos \textit{qrels}, uma das posições era escolhida aleatoriamente e substituída por um documento relevante. Nos 30\% restantes, os documentos recuperados eram mantidos sem intervenção. Isso não significa que esses contextos não continham passagens relevantes, uma vez que o recuperador poderia tê-las incluído originalmente.
+
+Para determinar a composição efetiva dos dados de treinamento, reproduziu-se a amostragem com a mesma semente, a seleção dos documentos, a substituição baseada nos \textit{qrels}, a truncagem e a construção final dos \textit{prompts}. Os exemplos foram classificados em três grupos mutuamente exclusivos: sem contexto, com contexto e pelo menos uma passagem relevante, e com contexto sem passagem relevante.
+
+No Qasper-RAG, dos 2.101 exemplos utilizados, 352 (16,75\%) não continham contexto, 1.495 (71,16\%) continham ao menos uma passagem relevante e 254 (12,09\%) continham contexto sem passagem relevante. No BioASQ-RAG, entre 3.664 exemplos, essas categorias corresponderam, respectivamente, a 596 (16,27\%), 2.813 (76,77\%) e 255 (6,96\%) exemplos. No NarrativeQA-RAG, dos 32.507 exemplos, 5.375 (16,53\%) foram construídos sem contexto, 25.071 (77,12\%) com passagem relevante e 2.061 (6,34\%) sem passagem relevante. Por fim, no Telco-DPR-RAG, dos 972 exemplos, 146 (15,02\%) não possuíam contexto, 622 (63,99\%) continham passagem relevante e 204 (20,99\%) continham contexto sem passagem relevante.
+
+A Figura~\ref{fig:distribuicao_contexto_gerador} apresenta essa distribuição. Observa-se que a proporção efetiva de exemplos com passagem relevante foi superior à proporção resultante apenas da aplicação da garantia, pois parte dos documentos relevantes já estava presente nos resultados originais da recuperação. Telco-DPR-RAG apresentou a maior proporção de contextos sem passagem relevante, enquanto BioASQ-RAG e NarrativeQA-RAG apresentaram as maiores proporções de exemplos com evidência relevante.
+
+
+A amostragem foi realizada com semente 42 na partição de treinamento e 43 na partição de validação. O uso de sementes distintas produziu composições de contexto diferentes entre as duas partições, mantendo a reprodutibilidade do procedimento.
+
+Cada exemplo foi organizado como uma conversa composta por uma mensagem do usuário e uma resposta do assistente. A mensagem do usuário seguiu o formato:
+
+\begin{lstlisting}[basicstyle=\ttfamily\small, frame=single]
+Answer the query using the documents as support.
+If the documents do not provide relevant information,
+try to answer from your own knowledge.
+## Query:
+{consulta}
+## Context:
+doc 1:
+{documento 1}
+...
+doc n:
+{documento n}
+## Response:
+\end{lstlisting}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.95\textwidth]{images/context_distribution_train.pdf}
+    \caption{Distribuição dos exemplos utilizados no ajuste fino do gerador segundo a composição do contexto RAG. A presença de passagem relevante foi determinada a partir dos \textit{qrels}, após a seleção, eventual substituição e truncagem dos documentos.}
+    \label{fig:distribuicao_contexto_gerador}
+\end{figure}
+
+A resposta de referência foi atribuída à mensagem do assistente. Quando nenhum documento era selecionado, a seção \texttt{\#\# Context:} era omitida. As mensagens eram então processadas pelo \textit{chat template} oficial do Qwen3. O modo de raciocínio estendido foi desabilitado por meio de \texttt{enable\_thinking=False}.
+
+A consulta, cada documento e a resposta foram limitados individualmente a 512 \textit{tokens}, enquanto o comprimento máximo da sequência completa foi fixado em 3.712 \textit{tokens}.
+
+\subsubsection{Objetivo de treinamento}
+
+O treinamento foi conduzido como \textit{Supervised Fine-Tuning} (SFT) para modelagem causal da linguagem. Para uma entrada $x$, composta pela instrução, consulta e documentos recuperados, e uma resposta de referência $y=(y_1,\ldots,y_T)$, a perda é definida por:
+
+\begin{equation}
+    \mathcal{L}_{\mathrm{SFT}}
+    =
+    -\frac{1}{T}
+    \sum_{t=1}^{T}
+    \log p_{\theta}
+    \left(
+        y_t \mid x,y_{<t}
+    \right),
+    \label{eq:sft_generator}
+\end{equation}
+
+em que $p_{\theta}$ representa a distribuição produzida pelo modelo e $y_{<t}$ corresponde aos \textit{tokens} anteriores da resposta. A minimização dessa perda aumenta a probabilidade de o modelo gerar a resposta de referência condicionada à consulta e ao contexto recuperado.
+
+Utilizou-se \texttt{assistant\_only\_loss=True}; portanto, somente os \textit{tokens} da resposta do assistente contribuíram para o cálculo da perda. Os \textit{tokens} da instrução, consulta e documentos foram utilizados como condicionamento, mas não foram considerados alvos de predição. Essa configuração direciona o aprendizado à geração da resposta, evitando que o modelo seja otimizado para reproduzir o conteúdo do \textit{prompt}.
+
+\subsubsection{Configuração de treinamento}
+
+O treinamento foi realizado com o \texttt{SFTTrainer} da biblioteca TRL, utilizando precisão \texttt{bfloat16}, taxa de aprendizado de $2\times10^{-4}$ e \textit{warmup ratio} de 0,03. Também foi habilitado \textit{gradient checkpointing} para reduzir o consumo de memória durante o processamento das sequências.
+
+A Tabela~\ref{tab:config_ft_generator} apresenta as configurações compartilhadas pelos quatro domínios.
+
+\begin{table}[ht]
+\caption{Configurações gerais do ajuste fino do modelo gerador.}
+\label{tab:config_ft_generator}
+\centering
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+\textbf{Configuração} & \textbf{Valor} \\ \midrule
+Modelo base & \texttt{Qwen/Qwen3-8B} \\
+Parâmetros do modelo base & 8.190.735.360 \\
+Parâmetros LoRA treináveis & 43.646.976 (aprox.\ 0,53\%) \\
+Projeções de atenção adaptadas & \texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj} \\
+Projeções MLP adaptadas & \texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj} \\
+Posto LoRA ($r$) & 16 \\
+Fator LoRA ($\alpha$) & 32 \\
+\textit{Dropout} LoRA & 0,05 \\
+Comprimento máximo da sequência & 3.712 \textit{tokens} \\
+Limite da consulta & 512 \textit{tokens} \\
+Limite por documento & 512 \textit{tokens} \\
+Limite da resposta & 512 \textit{tokens} \\
+Número de documentos & 0--5 \\
+Proporção com relevância garantida & 70\% dos exemplos com contexto \\
+Taxa de aprendizado & $2\times10^{-4}$ \\
+\textit{Warmup ratio} & 0,03 \\
+Precisão numérica & \texttt{bfloat16} \\
+Perda & Entropia cruzada somente sobre a resposta \\
+\textit{Gradient checkpointing} & Habilitado \\
+Limite de \textit{checkpoints} & 3 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Os tamanhos de lote e as quantidades de épocas foram definidos de acordo com o volume de exemplos de cada domínio. Como apresentado na Tabela~\ref{tab:config_ft_generator_datasets}, o lote efetivo corresponde ao produto entre o tamanho de lote por dispositivo e o número de passos de acumulação de gradientes. Os intervalos de avaliação e salvamento foram mantidos iguais para que todo \textit{checkpoint} armazenado possuísse uma perda de validação associada.
+
+\begin{table}[htbp]
+\caption{Configurações específicas do ajuste fino do gerador por conjunto de dados.}
+\label{tab:config_ft_generator_datasets}
+\centering
+\footnotesize
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Conjunto Adaptado} &
+\textbf{Lote} &
+\textbf{Acum.} &
+\textbf{Lote efetivo} &
+\textbf{Épocas} &
+\textbf{Avaliação} &
+\textbf{Salvamento} \\ \midrule
+Qasper-RAG         & 5 & 2 & 10 & 4 & 10 & 10 \\
+BioASQ-RAG & 5 & 2 & 10 & 4 & 10 & 10 \\
+NarrativeQA-RAG    & 8 & 4 & 32 & 2 & 50 & 50 \\
+Telco-DPR-RAG      & 4 & 2 & 8  & 6 & 10 & 10 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Avaliação e seleção do modelo}
+
+O desempenho durante o treinamento foi avaliado sobre a partição \texttt{dev}. A métrica utilizada para selecionar o modelo foi a perda de validação (\texttt{eval\_loss}), calculada exclusivamente sobre os \textit{tokens} das respostas.
+
+Foram mantidos no máximo três \textit{checkpoints} por execução. Ao final do treinamento, o \textit{checkpoint} com o menor valor de \texttt{eval\_loss} foi automaticamente recarregado e salvo como adaptador final. Também foi aplicado \textit{early stopping} com paciência de oito avaliações, interrompendo o treinamento quando não era observada melhoria na perda de validação durante esse intervalo.
+
+\subsubsection{Variante de ablação sem contexto}
+
+Para separar o efeito da adaptação ao domínio do efeito produzido pelo treinamento com documentos recuperados, também foi treinada uma variante QA-only. Nessa configuração, cada exemplo continha apenas a instrução, a consulta e a resposta de referência:
+
+\begin{lstlisting}[basicstyle=\ttfamily\small, frame=single]
+Answer the following question.
+## Query:
+{consulta}
+## Response:
+\end{lstlisting}
+
+A variante QA-only utilizou o mesmo modelo base, as mesmas projeções LoRA e as mesmas configurações específicas por conjunto apresentadas na Tabela~\ref{tab:config_ft_generator_datasets}. A diferença consistiu na remoção dos documentos e na redução do comprimento máximo da sequência para 1.536 \textit{tokens}. Essa ablação permitiu verificar se os ganhos do gerador eram decorrentes apenas da memorização de padrões e terminologia do domínio ou da capacidade adquirida de interpretar o contexto fornecido pelo RAG.
+
+\section{Procedimentos Experimentais}
+\label{sec:4_procedimentos}
+
+Os experimentos avaliaram o impacto do ajuste fino dos componentes de recuperação e geração nos conjuntos Qasper-RAG, BioASQ-RAG, NarrativeQA-RAG e Telco-DPR-RAG. A avaliação foi realizada sobre a partição de teste e dividida em três etapas: avaliação do recuperador, avaliação do gerador e avaliação do \textit{pipeline} RAG completo.
+
+\paragraph{Avaliação do modelo de \textit{embeddings}.}
+
+Na primeira etapa, comparou-se o modelo recuperador base \texttt{Qwen/Qwen3-Embedding-4B} com a sua versão adaptada via aprendizado contrastivo (\textit{Dense-FT}) para cada domínio. A avaliação foi realizada utilizando a biblioteca oficial do MTEB, empregando a similaridade de cosseno para ordenar os documentos. A métrica principal adotada foi o nDCG@10, acompanhada por MAP@10, Recall@10, Precision@10 e MRR@10. No conjunto Qasper-RAG, a recuperação foi restrita aos documentos pertencentes ao próprio artigo associado à consulta, conforme o protocolo definido no Capítulo~\ref{cap:benchmark}. Os resultados detalhados são apresentados na Seção~\ref{sec:res_recuperacao}.
+
+
+\paragraph{Avaliação dos modelos generativos.}
+
+Na segunda etapa, compararam-se três versões do \texttt{Qwen/Qwen3-8B}: o modelo base, o modelo ajustado convencionalmente sobre pares pergunta--resposta (\textit{QA-only}) e o modelo ajustado via ajuste fino ciente de contexto (\textit{Context-Aware FT}, CA-FT), alimentado com contexto variável durante o treinamento. As configurações foram avaliadas sem documentos recuperados, permitindo distinguir o efeito da adaptação ao domínio daquele decorrente do uso do contexto.
+
+
+As respostas foram comparadas com as referências por meio das métricas BLEU, ROUGE-F, ChrF, \textit{Exact Match}, \textit{String Presence} e similaridade textual baseada na distância de Levenshtein, implementadas no \textit{framework} RAGAS. Os resultados são apresentados na Seção~\ref{sec:res_gerador}.
+
+\paragraph{Avaliação do \textit{pipeline} RAG e estudos de ablação.} 
+
+Na terceira etapa, os modelos recuperadores e geradores foram integrados em um \textit{pipeline} RAG de ponta a ponta. Para cada consulta, recuperaram-se os dez documentos mais bem ranqueados, dos quais os cinco primeiros foram fornecidos ao gerador. Foram avaliadas quatro combinações principais entre os componentes: 
+(i)~recuperador Base com gerador Base; 
+(ii)~recuperador Dense-FT com gerador Base; 
+(iii)~recuperador Base com gerador CA-FT; e 
+(iv)~recuperador Dense-FT com gerador CA-FT (\textit{Context-Aware FT}). 
+
+Como controles adicionais do estudo de ablação, o gerador \textit{QA-only} foi combinado tanto com o recuperador Base quanto com o recuperador Dense-FT. Essas comparações permitiram quantificar o efeito isolado do ajuste fino de cada componente e o ganho obtido com a sua adaptação conjunta. Todas as configurações foram avaliadas utilizando as mesmas métricas tradicionais de PLN, e os resultados são apresentados na Seção~\ref{sec:res_pipeline}.
+
+\paragraph{Configuração da inferência.}
+
+A recuperação e a geração foram executadas com o \textit{backend} offline do vLLM. Na recuperação, utilizou-se lote de 128 consultas e \textit{top}-10 documentos; na geração, empregou-se lote de oito exemplos e \textit{top}-5 documentos como contexto. Não foram utilizadas consultas enriquecidas por título nem variantes de contexto estendido.
+
+\paragraph{Infraestrutura computacional.}
+
+Os experimentos foram executados no supercomputador Santos Dumont, em nós da partição \texttt{ict-h100}, equipados com GPUs NVIDIA H100 de 80\,GB, e gerenciados pelo escalonador SLURM. O ajuste fino dos modelos de \textit{embeddings} utilizou duas GPUs, devido ao custo de processamento dos \textit{corpora} e das avaliações periódicas de recuperação. O ajuste fino dos modelos generativos utilizou uma GPU por execução, uma vez que os lotes menores, a acumulação de gradientes, a precisão \texttt{bfloat16}, LoRA e o \textit{gradient checkpointing} permitiram executar o treinamento dentro da memória disponível. Cada conjunto foi processado separadamente, gerando adaptadores específicos para seu domínio.
+
+\section{Resultados}
+\label{sec:4_resultados}
+
+Esta seção apresenta os resultados de recuperação, geração sem contexto recuperado e integração do \textit{pipeline} RAG. Em cada comparação, a configuração sem ajuste fino foi adotada como \textit{baseline}. Nas tabelas, células verdes indicam aumento em relação ao \textit{baseline}, células vermelhas indicam degradação e células cinzas representam a referência. Os valores entre parênteses correspondem à variação absoluta. As cores indicam apenas a direção da variação, não sua significância estatística.
+
+As curvas de treinamento dos modelos de recuperação e geração são apresentadas, respectivamente, nos Apêndices~\ref{ap:curvas_embeddings} e~\ref{ap:curvas_gerador}.
+
+\subsection{Eficácia do Modelo de Recuperação}
+\label{sec:res_recuperacao}
+
+A Tabela~\ref{tab:resultados_recuperacao} compara o modelo de \textit{embeddings} Base com sua versão Dense-FT. O ajuste fino melhorou todas as métricas nos quatro conjuntos. O maior ganho foi observado no Telco-DPR-RAG, com aumentos de 15,74 em nDCG@10, 17,18 em MAP@10 e 11,09 em Recall@10.
+
+\begin{table}[htbp]
+\caption{Desempenho do modelo recuperador na partição de teste (métricas multiplicadas por 100). Os valores entre parênteses representam a variação absoluta em relação ao modelo base.}
+\label{tab:resultados_recuperacao}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{8pt}
+\begin{tabular}{llccc}
+\toprule
+\textbf{Conjunto Adaptado} & \textbf{Recuperador} & \textbf{nDCG@10} & \textbf{MAP@10} & \textbf{Recall@10} \\ \midrule
+
+\multirow{2}{*}{BioASQ-RAG} 
+& Base & \cellcolor{resultbaseline}78,47 & \cellcolor{resultbaseline}61,45 & \cellcolor{resultbaseline}69,86 \\
+& Dense-FT & \cellcolor{resultgain}82,64 (+4,17) & \cellcolor{resultgain}66,34 (+4,89) & \cellcolor{resultgain}75,12 (+5,27) \\ \midrule
+
+\multirow{2}{*}{NarrativeQA-RAG} 
+& Base & \cellcolor{resultbaseline}74,37 & \cellcolor{resultbaseline}71,19 & \cellcolor{resultbaseline}84,25 \\
+& Dense-FT & \cellcolor{resultgain}82,35 (+7,98) & \cellcolor{resultgain}79,52 (+8,34) & \cellcolor{resultgain}91,11 (+6,85) \\ \midrule
+
+\multirow{2}{*}{Qasper-RAG} 
+& Base & \cellcolor{resultbaseline}56,84 & \cellcolor{resultbaseline}45,89 & \cellcolor{resultbaseline}75,39 \\
+& Dense-FT & \cellcolor{resultgain}63,71 (+6,87) & \cellcolor{resultgain}53,75 (+7,87) & \cellcolor{resultgain}79,10 (+3,71) \\ \midrule
+
+\multirow{2}{*}{Telco-DPR-RAG} 
+& Base & \cellcolor{resultbaseline}52,93 & \cellcolor{resultbaseline}46,20 & \cellcolor{resultbaseline}74,19 \\
+& Dense-FT & \cellcolor{resultgain}68,67 (+15,74) & \cellcolor{resultgain}63,38 (+17,18) & \cellcolor{resultgain}85,28 (+11,09) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Em termos de nDCG@10, os ganhos foram de 4,17 no BioASQ-RAG, 7,98 no NarrativeQA-RAG, 6,87 no Qasper-RAG e 15,74 no Telco-DPR-RAG. Esses resultados demonstram que a adaptação contrastiva aprimorou tanto a identificação quanto o posicionamento dos documentos relevantes.
+
+\subsection{Eficácia do Modelo Gerador}
+\label{sec:res_gerador}
+
+A Tabela~\ref{tab:resultados_gerador_sem_recuperacao} compara os três modelos generativos sem documentos recuperados. O \textit{baseline} corresponde ao Qwen3-8B base, enquanto QA-only e CA-FT representam as duas estratégias de ajuste fino.
+
+\begin{table}[htbp]
+\caption{Desempenho dos modelos generativos sem recuperação (valores multiplicados por 100). Os valores entre parênteses representam a variação absoluta em relação ao gerador base.}
+\label{tab:resultados_gerador_sem_recuperacao}
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Conjunto Adaptado} & \textbf{Gerador} &
+\textbf{ROUGE-F} & \textbf{BLEU} & \textbf{ChrF} &
+\textbf{Similaridade textual} \\ \midrule
+
+\multirow{3}{*}{BioASQ-RAG} & Base &
+\cellcolor{resultbaseline}17,44 &
+\cellcolor{resultbaseline}11,54 &
+\cellcolor{resultbaseline}33,19 &
+\cellcolor{resultbaseline}20,00 \\
+& QA-only &
+\cellcolor{resultgain}28,65 (+11,20) &
+\cellcolor{resultgain}15,16 (+3,62) &
+\cellcolor{resultloss}31,45 (-1,74) &
+\cellcolor{resultgain}28,85 (+8,85) \\
+& CA-FT &
+\cellcolor{resultgain}28,39 (+10,94) &
+\cellcolor{resultgain}14,71 (+3,17) &
+\cellcolor{resultloss}31,52 (-1,67) &
+\cellcolor{resultgain}28,62 (+8,62) \\ \midrule
+
+\multirow{3}{*}{NarrativeQA-RAG} & Base &
+\cellcolor{resultbaseline}5,75 &
+\cellcolor{resultbaseline}1,80 &
+\cellcolor{resultbaseline}10,64 &
+\cellcolor{resultbaseline}8,67 \\
+& QA-only &
+\cellcolor{resultgain}17,72 (+11,97) &
+\cellcolor{resultgain}4,96 (+3,16) &
+\cellcolor{resultgain}15,45 (+4,81) &
+\cellcolor{resultgain}25,43 (+16,77) \\
+& CA-FT &
+\cellcolor{resultgain}17,53 (+11,78) &
+\cellcolor{resultgain}5,13 (+3,33) &
+\cellcolor{resultgain}15,15 (+4,51) &
+\cellcolor{resultgain}25,43 (+16,77) \\ \midrule
+
+\multirow{3}{*}{Qasper-RAG} & Base &
+\cellcolor{resultbaseline}4,94 &
+\cellcolor{resultbaseline}1,43 &
+\cellcolor{resultbaseline}12,69 &
+\cellcolor{resultbaseline}9,05 \\
+& QA-only &
+\cellcolor{resultgain}17,54 (+12,60) &
+\cellcolor{resultloss}1,37 (-0,07) &
+\cellcolor{resultgain}18,82 (+6,12) &
+\cellcolor{resultgain}22,27 (+13,22) \\
+& CA-FT &
+\cellcolor{resultgain}18,80 (+13,86) &
+\cellcolor{resultloss}1,32 (-0,11) &
+\cellcolor{resultgain}20,29 (+7,60) &
+\cellcolor{resultgain}23,41 (+14,36) \\ \midrule
+
+\multirow{3}{*}{Telco-DPR-RAG} & Base &
+\cellcolor{resultbaseline}2,29 &
+\cellcolor{resultbaseline}0,73 &
+\cellcolor{resultbaseline}4,08 &
+\cellcolor{resultbaseline}2,62 \\
+& QA-only &
+\cellcolor{resultgain}18,46 (+16,17) &
+\cellcolor{resultgain}2,79 (+2,05) &
+\cellcolor{resultgain}20,26 (+16,18) &
+\cellcolor{resultgain}30,73 (+28,11) \\
+& CA-FT &
+\cellcolor{resultgain}15,37 (+13,09) &
+\cellcolor{resultgain}1,51 (+0,78) &
+\cellcolor{resultgain}18,67 (+14,59) &
+\cellcolor{resultgain}28,92 (+26,30) \\ \bottomrule
+
+\end{tabular}
+}
+\end{table}
+
+
+As duas estratégias de ajuste fino aumentaram substancialmente ROUGE-F e a similaridade textual nos quatro domínios. Sem documentos recuperados, QA-only apresentou resultados ligeiramente superiores ao CA-FT no BioASQ-RAG, NarrativeQA-RAG e Telco-DPR-RAG. No Qasper-RAG, o CA-FT obteve os maiores valores de ROUGE-F, ChrF e similaridade textual. As principais degradações foram observadas em ChrF no BioASQ-RAG e em BLEU no Qasper-RAG.
+
+Esses resultados mostram que ambos os ajustes finos incorporaram conhecimento e padrões de resposta específicos dos domínios. Entretanto, a finalidade principal do CA-FT é utilizar documentos recuperados, de modo que seu efeito deve ser analisado no \textit{pipeline} completo.
+
+\subsection{Resultados do Pipeline RAG}
+\label{sec:res_pipeline}
+
+A Tabela~\ref{tab:resultados_pipeline_rag} apresenta as diferentes combinações entre recuperadores e geradores. O \textit{baseline} corresponde ao \textit{pipeline} composto pelo recuperador base e pelo gerador base. As demais configurações combinam os recuperadores Base e LoRA com os geradores Base, QA-only e CA-FT. Os valores entre parênteses representam a variação absoluta em relação ao \textit{baseline} de cada conjunto de dados.
+
+
+\begin{table}[htbp]
+\caption{Resultados do \textit{pipeline} RAG na partição de teste (valores multiplicados por 100). As células verdes e vermelhas indicam, respectivamente, aumento e degradação em relação ao \textit{pipeline} sem ajuste fino.}
+\label{tab:resultados_pipeline_rag}
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lllcccc}
+\toprule
+\textbf{Conjunto Adaptado} & \textbf{Recuperador} & \textbf{Gerador} &
+\textbf{ROUGE-F} & \textbf{BLEU} & \textbf{ChrF} &
+\textbf{Similaridade textual} \\ \midrule
+
+\multirow{6}{*}{BioASQ-RAG}
+& Base & Base &
+\cellcolor{resultbaseline}22,14 &
+\cellcolor{resultbaseline}17,02 &
+\cellcolor{resultbaseline}38,92 &
+\cellcolor{resultbaseline}21,51 \\
+& Dense-FT & Base &
+\cellcolor{resultloss}22,13 (-0,01) &
+\cellcolor{resultgain}17,03 (+0,01) &
+\cellcolor{resultgain}39,17 (+0,25) &
+\cellcolor{resultloss}21,38 (-0,13) \\
+& Base & QA-only &
+\cellcolor{resultgain}33,45 (+11,31) &
+\cellcolor{resultgain}23,54 (+6,52) &
+\cellcolor{resultloss}38,90 (-0,02) &
+\cellcolor{resultgain}32,06 (+10,54) \\
+& Dense-FT & QA-only &
+\cellcolor{resultgain}34,36 (+12,23) &
+\cellcolor{resultgain}24,15 (+7,14) &
+\cellcolor{resultgain}\textbf{39,61 (+0,69)} &
+\cellcolor{resultgain}32,83 (+11,31) \\
+& Base & CA-FT &
+\cellcolor{resultgain}36,37 (+14,24) &
+\cellcolor{resultgain}23,97 (+6,95) &
+\cellcolor{resultgain}39,45 (+0,53) &
+\cellcolor{resultgain}34,61 (+13,09) \\
+& Dense-FT & CA-FT &
+\cellcolor{resultgain}\textbf{36,53 (+14,40)} &
+\cellcolor{resultgain}\textbf{24,18 (+7,16)} &
+\cellcolor{resultgain}39,54 (+0,62) &
+\cellcolor{resultgain}\textbf{34,95 (+13,44)} \\ \midrule
+
+\multirow{6}{*}{NarrativeQA-RAG}
+& Base & Base &
+\cellcolor{resultbaseline}10,06 &
+\cellcolor{resultbaseline}3,59 &
+\cellcolor{resultbaseline}16,95 &
+\cellcolor{resultbaseline}8,15 \\
+& Dense-FT & Base &
+\cellcolor{resultgain}10,51 (+0,46) &
+\cellcolor{resultgain}3,78 (+0,18) &
+\cellcolor{resultgain}17,56 (+0,61) &
+\cellcolor{resultgain}8,23 (+0,08) \\
+& Base & QA-only &
+\cellcolor{resultgain}38,36 (+28,31) &
+\cellcolor{resultgain}9,42 (+5,83) &
+\cellcolor{resultgain}38,08 (+21,12) &
+\cellcolor{resultgain}40,41 (+32,26) \\
+& Dense-FT & QA-only &
+\cellcolor{resultgain}41,01 (+30,95) &
+\cellcolor{resultgain}9,81 (+6,21) &
+\cellcolor{resultgain}40,57 (+23,61) &
+\cellcolor{resultgain}42,27 (+34,12) \\
+& Base & CA-FT &
+\cellcolor{resultgain}46,74 (+36,69) &
+\cellcolor{resultgain}12,74 (+9,14) &
+\cellcolor{resultgain}42,80 (+25,85) &
+\cellcolor{resultgain}47,57 (+39,42) \\
+& Dense-FT & CA-FT &
+\cellcolor{resultgain}\textbf{49,61 (+39,55)} &
+\cellcolor{resultgain}\textbf{13,34 (+9,75)} &
+\cellcolor{resultgain}\textbf{45,44 (+28,49)} &
+\cellcolor{resultgain}\textbf{49,69 (+41,54)} \\ \midrule
+
+\multirow{6}{*}{Qasper-RAG}
+& Base & Base &
+\cellcolor{resultbaseline}14,71 &
+\cellcolor{resultbaseline}5,57 &
+\cellcolor{resultbaseline}25,15 &
+\cellcolor{resultbaseline}13,53 \\
+& Dense-FT & Base &
+\cellcolor{resultgain}15,38 (+0,67) &
+\cellcolor{resultgain}5,81 (+0,24) &
+\cellcolor{resultgain}25,95 (+0,80) &
+\cellcolor{resultgain}13,58 (+0,05) \\
+& Base & QA-only &
+\cellcolor{resultgain}37,88 (+23,17) &
+\cellcolor{resultgain}8,98 (+3,40) &
+\cellcolor{resultgain}36,06 (+10,91) &
+\cellcolor{resultgain}36,33 (+22,80) \\
+& Dense-FT & QA-only &
+\cellcolor{resultgain}39,57 (+24,86) &
+\cellcolor{resultgain}9,89 (+4,32) &
+\cellcolor{resultgain}37,38 (+12,22) &
+\cellcolor{resultgain}37,50 (+23,97) \\
+& Base & CA-FT &
+\cellcolor{resultgain}40,56 (+25,85) &
+\cellcolor{resultgain}12,97 (+7,40) &
+\cellcolor{resultgain}40,54 (+15,39) &
+\cellcolor{resultgain}39,86 (+26,33) \\
+& Dense-FT & CA-FT &
+\cellcolor{resultgain}\textbf{42,80 (+28,09)} &
+\cellcolor{resultgain}\textbf{14,23 (+8,66)} &
+\cellcolor{resultgain}\textbf{42,49 (+17,34)} &
+\cellcolor{resultgain}\textbf{41,45 (+27,92)} \\ \midrule
+
+\multirow{6}{*}{Telco-DPR-RAG}
+& Base & Base &
+\cellcolor{resultbaseline}8,31 &
+\cellcolor{resultbaseline}2,21 &
+\cellcolor{resultbaseline}10,85 &
+\cellcolor{resultbaseline}4,85 \\
+& Dense-FT & Base &
+\cellcolor{resultgain}9,25 (+0,94) &
+\cellcolor{resultgain}2,49 (+0,29) &
+\cellcolor{resultgain}11,85 (+1,00) &
+\cellcolor{resultgain}5,12 (+0,27) \\
+& Base & QA-only &
+\cellcolor{resultgain}42,65 (+34,34) &
+\cellcolor{resultgain}9,17 (+6,96) &
+\cellcolor{resultgain}42,47 (+31,63) &
+\cellcolor{resultgain}48,34 (+43,49) \\
+& Dense-FT & QA-only &
+\cellcolor{resultgain}48,96 (+40,65) &
+\cellcolor{resultgain}11,74 (+9,53) &
+\cellcolor{resultgain}48,07 (+37,22) &
+\cellcolor{resultgain}52,92 (+48,06) \\
+& Base & CA-FT &
+\cellcolor{resultgain}46,95 (+38,64) &
+\cellcolor{resultgain}9,94 (+7,73) &
+\cellcolor{resultgain}48,22 (+37,37) &
+\cellcolor{resultgain}54,67 (+49,81) \\
+& Dense-FT & CA-FT &
+\cellcolor{resultgain}\textbf{53,97 (+45,66)} &
+\cellcolor{resultgain}\textbf{13,65 (+11,44)} &
+\cellcolor{resultgain}\textbf{53,91 (+43,07)} &
+\cellcolor{resultgain}\textbf{59,91 (+55,06)} \\ \bottomrule
+
+\end{tabular}
+}
+\end{table}
+
+
+O ajuste isolado do modelo recuperador, mantendo-se o gerador base, produziu variações pequenas nas métricas de geração. No BioASQ-RAG, foram observadas pequenas degradações em ROUGE-F e similaridade textual, enquanto nos demais conjuntos os ganhos foram positivos, porém limitados. Isso indica que a melhoria da recuperação não é plenamente aproveitada quando o modelo gerador permanece sem adaptação.
+
+A combinação do recuperador LoRA com o gerador QA-only superou a configuração formada pelo recuperador base e o mesmo gerador em todos os conjuntos. Os maiores ganhos em ROUGE-F foram observados no Telco-DPR-RAG, que passou de 42,65 para 48,96, e no NarrativeQA-RAG, que passou de 38,36 para 41,01. Esses resultados demonstram que a melhoria dos documentos recuperados também beneficia um modelo gerador ajustado somente com pares pergunta--resposta.
+
+O CA-FT superou o QA-only na maioria das métricas, independentemente do recuperador utilizado. A única exceção foi ChrF no BioASQ-RAG, em que a combinação do recuperador Dense-FT com QA-only alcançou 39,61, frente a 39,54 da combinação Dense-FT com CA-FT. A diferença de 0,07 é reduzida e não se reflete nas demais métricas desse conjunto, nas quais o CA-FT obteve os melhores valores.
+
+De modo geral, a combinação entre o recuperador Dense-FT e o gerador CA-FT apresentou os melhores resultados. Em ROUGE-F, os ganhos absolutos em relação ao \textit{pipeline} sem ajuste fino foram de 14,40 no BioASQ-RAG, 39,55 no NarrativeQA-RAG, 28,09 no Qasper-RAG e 45,66 no Telco-DPR-RAG. Esses resultados evidenciam que a adaptação conjunta dos componentes é mais eficaz do que o ajuste isolado de uma única etapa do \textit{pipeline}.
+
+\section{Discussão}
+\label{sec:4_discussao}
+
+O ajuste fino contrastivo melhorou o desempenho do modelo recuperador nos quatro conjuntos de dados. O maior ganho ocorreu no Telco-DPR-RAG, com aumento de 0,1574 em nDCG@10, seguido por NarrativeQA-RAG (0,0798), Qasper-RAG (0,0687) e BioASQ-RAG (0,0417). Entretanto, quando combinado com o gerador base, o recuperador ajustado produziu apenas pequenas variações na qualidade das respostas. Isso mostra que recuperar documentos mais relevantes não é suficiente quando o gerador não está adaptado para interpretar o contexto.
+
+Os dois geradores ajustados superaram o modelo base. Sem recuperação, QA-only apresentou resultados ligeiramente superiores em três conjuntos, pois foi treinado diretamente sobre pares pergunta--resposta. No \textit{pipeline} RAG, contudo, CA-FT superou QA-only na maioria das métricas, evidenciando o benefício do treinamento com documentos relevantes, ruidosos e ausentes.
+
+A combinação do recuperador Dense-FT com CA-FT apresentou os melhores resultados gerais. Em relação ao \textit{pipeline} sem ajuste fino, os ganhos em ROUGE-F foram de 0,1440 no BioASQ-RAG, 0,3955 no NarrativeQA-RAG, 0,2809 no Qasper-RAG e 0,4566 no Telco-DPR-RAG. Esses resultados indicam que os componentes são complementares: o modelo recuperador aprimora a seleção das evidências e o gerador contextualizado melhora sua utilização na resposta.
+
+Os resultados do Telco-DPR-RAG devem ser interpretados considerando a sobreposição de 98,8\% dos documentos relevantes entre treino e teste, conforme discutido no Capítulo~\ref{cap:benchmark}. Além disso, as métricas utilizadas avaliam principalmente a correspondência lexical com as respostas de referência e não medem diretamente fidelidade factual ou alucinações. Portanto, os resultados demonstram melhoria na qualidade das respostas, mas não são suficientes para quantificar isoladamente a redução de conteúdo factualmente incorreto.
+
+Por fim, LoRA permitiu alcançar esses ganhos atualizando aproximadamente 0,15\% dos parâmetros do modelo recuperador e 0,53\% dos parâmetros do modelo gerador. Isso confirma a viabilidade da adaptação modular de modelos de 4 e 8 bilhões de parâmetros sem a necessidade de treinamento integral.
+
+% \section
+\section{Síntese}
+\label{sec:4_conclusoes}
+
+Este capítulo apresentou uma estratégia de ajuste fino modular para sistemas RAG em domínios especializados. O modelo recuperador \texttt{Qwen3-Embedding-4B} foi adaptado por aprendizado contrastivo, enquanto o gerador \texttt{Qwen3-8B} foi treinado com diferentes quantidades e níveis de relevância de contexto. Ambos os componentes utilizaram LoRA para reduzir a quantidade de parâmetros treináveis.
+
+Os experimentos demonstraram que o ajuste fino melhora separadamente a recuperação e a geração, mas os maiores ganhos são obtidos quando os componentes adaptados são integrados. O recuperador Dense-FT combinado com CA-FT alcançou o melhor desempenho geral nos quatro conjuntos, superando o \textit{pipeline} base e as configurações em que apenas um componente foi ajustado.
+
+Dessa forma, os resultados respondem ao Objetivo Específico \textbf{OE2} e sustentam a hipótese de que RAG e ajuste fino não devem ser tratados como abordagens excludentes. A especialização do recuperador e o treinamento contextualizado do gerador constituem etapas complementares para adaptar sistemas RAG a domínios fechados de maneira eficiente em parâmetros.
+
+O próximo capítulo amplia esta investigação ao explorar estratégias de expansão de consultas livres de ajuste fino. Especificamente, apresenta-se o \textit{framework} RFG (\textit{Retrieval-Feedback-Grounded})~\cite{Vega2026RFG}, que utiliza documentos inicialmente recuperados como evidências para gerar consultas expandidas e reduzir o desvio provocado por expansões puramente paramétricas.

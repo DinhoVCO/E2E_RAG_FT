@@ -1,0 +1,191 @@
+\chapter{Resultados Complementares dos Embeddings Cientes de Contexto}
+\label{ap:ctx-emb}
+
+\section{Ablação do Número de Documentos no Segundo Estágio}
+
+A Tabela~\ref{tab:apendice_ctx_emb_k} apresenta os resultados da recuperação convencional e do modelo de \textit{embeddings} ciente de contexto para cada valor de $k$.
+
+\begin{table}[htbp]
+\caption{Resultados completos da ablação do número de documentos ($k$) no modelo de \textit{embeddings} ciente de contexto (valores multiplicados por 100). Os valores entre parênteses representam a variação absoluta em relação à recuperação convencional com o modelo-base.}
+\label{tab:apendice_ctx_emb_k}
+\centering
+\tiny
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llccc}
+\hline
+\textbf{Conjunto Adaptado} & \textbf{Config.} & \textbf{nDCG@10} & \textbf{MAP@10} & \textbf{Recall@10} \\ \hline
+
+\multirow{6}{*}{BioASQ-RAG-Resplit} 
+& Baseline & \cellcolor{resultbaseline}78,47 & \cellcolor{resultbaseline}61,45 & \cellcolor{resultbaseline}69,86 \\
+& $k=1$   & \cellcolor{resultgain}81,84 (+3,37) & \cellcolor{resultgain}65,87 (+4,42) & \cellcolor{resultgain}74,38 (+4,52) \\
+& $k=3$   & \cellcolor{resultgain}81,84 (+3,37) & \cellcolor{resultgain}65,67 (+4,22) & \cellcolor{resultgain}74,61 (+4,75) \\
+& $k=5$   & \cellcolor{resultgain}81,54 (+3,07) & \cellcolor{resultgain}65,42 (+3,97) & \cellcolor{resultgain}74,38 (+4,52) \\
+& $k=7$   & \cellcolor{resultgain}81,26 (+2,79) & \cellcolor{resultgain}65,04 (+3,59) & \cellcolor{resultgain}74,00 (+4,14) \\
+& $k=10$  & \cellcolor{resultgain}80,54 (+2,07) & \cellcolor{resultgain}64,11 (+2,66) & \cellcolor{resultgain}73,73 (+3,87) \\
+\hline
+
+\multirow{6}{*}{NarrativeQA-RAG} 
+& Baseline & \cellcolor{resultbaseline}74,37 & \cellcolor{resultbaseline}71,19 & \cellcolor{resultbaseline}84,25 \\
+& $k=1$   & \cellcolor{resultgain}81,81 (+7,44) & \cellcolor{resultgain}79,14 (+7,95) & \cellcolor{resultgain}90,11 (+5,86) \\
+& $k=3$   & \cellcolor{resultgain}83,42 (+9,05) & \cellcolor{resultgain}81,36 (+10,17) & \cellcolor{resultgain}89,86 (+5,61) \\
+& $k=5$   & \cellcolor{resultgain}83,81 (+9,44) & \cellcolor{resultgain}81,81 (+10,62) & \cellcolor{resultgain}89,93 (+5,68) \\
+& $k=7$   & \cellcolor{resultgain}83,75 (+9,38) & \cellcolor{resultgain}81,55 (+10,36) & \cellcolor{resultgain}90,51 (+6,26) \\
+& $k=10$  & \cellcolor{resultgain}79,42 (+5,05) & \cellcolor{resultgain}75,78 (+4,59) & \cellcolor{resultgain}90,70 (+6,45) \\
+\hline
+
+\multirow{6}{*}{Qasper-RAG} 
+& Baseline & \cellcolor{resultbaseline}56,84 & \cellcolor{resultbaseline}45,89 & \cellcolor{resultbaseline}75,39 \\
+& $k=1$   & \cellcolor{resultgain}57,86 (+1,02) & \cellcolor{resultgain}48,67 (+2,78) & \cellcolor{resultloss}71,34 (-4,05) \\
+& $k=3$   & \cellcolor{resultgain}61,93 (+5,09) & \cellcolor{resultgain}52,47 (+6,58) & \cellcolor{resultgain}75,77 (+0,38) \\
+& $k=5$   & \cellcolor{resultgain}62,07 (+5,23) & \cellcolor{resultgain}52,15 (+6,26) & \cellcolor{resultgain}77,40 (+2,01) \\
+& $k=7$   & \cellcolor{resultgain}61,27 (+4,43) & \cellcolor{resultgain}51,03 (+5,14) & \cellcolor{resultgain}77,54 (+2,15) \\
+& $k=10$  & \cellcolor{resultgain}59,58 (+2,74) & \cellcolor{resultgain}48,98 (+3,09) & \cellcolor{resultgain}76,93 (+1,54) \\
+\hline
+
+\multirow{6}{*}{Telco-DPR-RAG} 
+& Baseline & \cellcolor{resultbaseline}52,93 & \cellcolor{resultbaseline}46,20 & \cellcolor{resultbaseline}74,19 \\
+& $k=1$   & \cellcolor{resultgain}70,75 (+17,82) & \cellcolor{resultgain}65,49 (+19,29) & \cellcolor{resultgain}87,00 (+12,81) \\
+& $k=3$   & \cellcolor{resultgain}73,18 (+20,25) & \cellcolor{resultgain}68,59 (+22,39) & \cellcolor{resultgain}87,38 (+13,19) \\
+& $k=5$   & \cellcolor{resultgain}73,19 (+20,26) & \cellcolor{resultgain}68,41 (+22,21) & \cellcolor{resultgain}87,95 (+13,76) \\
+& $k=7$   & \cellcolor{resultgain}73,88 (+20,95) & \cellcolor{resultgain}69,24 (+23,04) & \cellcolor{resultgain}88,14 (+13,95) \\
+& $k=10$  & \cellcolor{resultgain}72,67 (+19,74) & \cellcolor{resultgain}67,38 (+21,18) & \cellcolor{resultgain}88,91 (+14,72) \\
+\hline
+
+\end{tabular}
+}
+\end{table}
+
+
+\section{Curvas de Treinamento}
+
+\subsection{Treinamento do Modelo de Embeddings ciente de contexto}
+
+
+% NarrativeQA
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_10}
+        \caption{Treino.}
+        \label{fig:narrative_emb_train_loss_context}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_11}
+        \caption{Validação.}
+        \label{fig:narrative_emb_eval_loss_context}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_12}
+        \caption{nDCG@10.}
+        \label{fig:narrative_emb_ndcg_context}
+    \end{subfigure}
+
+    \caption{Ajuste fino do recuperador no NarrativeQA.}
+    \label{fig:narrative_embedding_curves_context}
+\end{figure}
+
+% BioASQ-Resplit
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_4}
+        \caption{Treino.}
+        \label{fig:bioasq_emb_train_loss_context}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_5}
+        \caption{Validação.}
+        \label{fig:bioasq_emb_eval_loss_context}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_6}
+        \caption{nDCG@10.}
+        \label{fig:bioasq_emb_ndcg_context}
+    \end{subfigure}
+
+    \caption{Ajuste fino do recuperador no BioASQ.}
+    \label{fig:bioasq_embedding_curves_context}
+\end{figure}
+
+
+% QASPER
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_7}
+        \caption{Treino.}
+        \label{fig:qasper_emb_train_loss_context}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_8}
+        \caption{Validação.}
+        \label{fig:qasper_emb_eval_loss_context}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_9}
+        \caption{nDCG@10.}
+        \label{fig:qasper_emb_ndcg_context}
+    \end{subfigure}
+
+    \caption{Ajuste fino do recuperador no QASPER.}
+    \label{fig:qasper_embedding_curves_context}
+\end{figure}
+
+% Telco-DPR
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_1}
+        \caption{Treino.}
+        \label{fig:telco_emb_train_loss_context}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_2}
+        \caption{Validação.}
+        \label{fig:telco_emb_eval_loss_context}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {images/img_3}
+        \caption{nDCG@10.}
+        \label{fig:telco_emb_ndcg_context}
+    \end{subfigure}
+
+    \caption{Ajuste fino do recuperador no Telco-DPR.}
+    \label{fig:telco_embedding_curves_context}
+\end{figure}

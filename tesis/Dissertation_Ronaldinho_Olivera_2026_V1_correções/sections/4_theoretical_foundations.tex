@@ -1,0 +1,138 @@
+\chapter{Fundamentação Teórica}
+\label{cap:fundamentacao}
+
+Este capítulo apresenta os conceitos fundamentais que sustentam esta dissertação. Inicialmente, discutimos a arquitetura Transformer e os modelos de linguagem modernos, que constituem a base dos sistemas investigados neste trabalho. Em seguida, são apresentados os fundamentos de Recuperação de Informação e da arquitetura \textit{Retrieval-Augmented Generation} (RAG), essenciais para a compreensão dos desafios abordados nesta pesquisa. Por fim, são discutidas as técnicas de ajuste fino eficiente em parâmetros e os métodos de expansão de consultas, que fundamentam as estratégias propostas ao longo da dissertação.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Arquitetura Transformer}
+
+A arquitetura Transformer foi introduzida por Vaswani et al.~\cite{NIPS2017_3f5ee243} no artigo seminal \textit{Attention Is All You Need}, representando uma mudança significativa em relação às arquiteturas recorrentes e convolucionais utilizadas até então para o processamento de sequências. Diferentemente dessas abordagens, o Transformer baseia-se exclusivamente em mecanismos de atenção para modelar dependências entre elementos da entrada. Sua arquitetura original é composta por uma pilha de blocos de codificador (\textit{encoder}) e decodificador (\textit{decoder}), conforme ilustrado na Figura~\ref{fig:transformer_architecture}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.48\textwidth]{images/ModalNet-21.png}
+\caption{Arquitetura original do Transformer proposta por Vaswani et al.~\cite{NIPS2017_3f5ee243}.}
+\label{fig:transformer_architecture}
+\end{figure}
+
+O componente fundamental dessa arquitetura é o mecanismo de atenção, responsável por mapear uma consulta (\textit{Query}, Q) e um conjunto de pares chave-valor (\textit{Key-Value}, K, V) para uma representação de saída. Os vetores Q, K e V são obtidos por meio da projeção da entrada em diferentes espaços vetoriais utilizando matrizes de pesos aprendidas durante o treinamento ($W_Q$, $W_K$ e $W_V$). Dessa forma, o modelo pode determinar quais informações da sequência são mais relevantes para cada posição processada.
+
+A maneira como as consultas interagem com as chaves e valores define o contexto disponível durante o processamento. Nesse sentido, a arquitetura Transformer emprega dois mecanismos principais de atenção:
+
+\begin{itemize}
+\item \textbf{Codificador:} utiliza atenção bidirecional (\textit{Bidirectional Attention}), permitindo que cada \textit{token} acesse informações provenientes de todas as posições da sequência simultaneamente. Como resultado, o modelo constrói representações contextualizadas que incorporam informações tanto à esquerda quanto à direita de cada elemento.
+
+\item \textbf{Decodificador:} utiliza atenção causal (\textit{Causal Attention}) ou atenção mascarada (\textit{Masked Attention}), na qual uma máscara impede o acesso a posições futuras da sequência. Dessa forma, ao prever o elemento na posição $i$, o modelo pode utilizar apenas informações das posições anteriores ou da própria posição $i$, garantindo o comportamento autorregressivo necessário para a geração de texto.
+
+\end{itemize}
+
+
+\section{Modelos de Linguagem}
+
+Os modelos de linguagem são sistemas computacionais projetados para compreender, gerar e processar texto em linguagem natural~\cite{Telco-RAG}. Originalmente baseados em contagens estatísticas, esses modelos revolucionaram a área de Processamento de Linguagem Natural (PLN) com a adoção da arquitetura Transformer, que permitiu o processamento altamente paralelizável e a captura de dependências de longo alcance nas sentenças~\cite{tao2025llmseffectiveembeddingmodels, NIPS2017_3f5ee243}. A capacidade dos modelos baseados em Transformer de aprender representações semânticas profundas transformou uma vasta gama de tarefas, incluindo tradução, sumarização, recuperação de informação e sistemas de perguntas e respostas~\cite{sariturk2024efficientlearningcontentretrieval, tao2025llmseffectiveembeddingmodels}.
+
+
+O processo de criação desses modelos ocorre em fases sequenciais. A fase inicial, denominada pré-treinamento, expõe o modelo a \textit{corpora} textuais massivos não rotulados. Durante esta etapa, o modelo aprende os padrões da linguagem através de tarefas pretexto (\textit{pretext tasks}). As abordagens mais comuns são a Modelagem de Linguagem Mascarada (\textit{Masked Language Modeling}, MLM), que prevê palavras ocultas no texto, e a Modelagem de Linguagem Causal (\textit{Causal Language Modeling}, CLM) ou autorregressiva, que prevê o próximo \textit{token} com base no contexto anterior~\cite{nie2025textembeddingmeetslarge, tao2025llmseffectiveembeddingmodels}. Após o pré-treinamento, aplica-se o Ajuste Fino Supervisionado (\textit{Supervised Fine-Tuning}, SFT). O SFT adapta o modelo a domínios ou tarefas específicas através de conjuntos de dados anotados que contêm instruções e suas respectivas saídas, alinhando o comportamento do modelo com as intenções e necessidades do usuário final~\cite{ovadia-etal-2024-fine, zhang2024raft}.
+
+Em termos de escala, a literatura contemporânea diferencia os Grandes Modelos de Linguagem (\textit{Large Language Models}, LLMs) dos Modelos de Linguagem Pequenos (\textit{Small Language Models}, SLMs). Os LLMs, compostos por bilhões de parâmetros (como as séries GPT e Llama), exibem capacidades de generalização e raciocínio notáveis~\cite{10.1145/3748304}. No entanto, a escalabilidade dos LLMs acarreta altos custos computacionais de treinamento e inferência. As exigências de infraestrutura de \textit{hardware} e o alto consumo de energia geram impactos financeiros e ambientais consideráveis, dificultando a implementação em ambientes com recursos limitados~\cite{sbbd, 10817162}. Como alternativa, os SLMs possuem tamanhos reduzidos (frequentemente entre 1 e 7 bilhões de parâmetros), oferecendo um equilíbrio entre eficiência e efetividade. Os SLMs permitem inferência mais rápida, redução da pegada de carbono e viabilidade de implantação local ou em dispositivos de borda, mantendo desempenho competitivo em diversas tarefas~\cite{sbbd, Leveraging-Fine-Tuned-3GPP, 10817162}.
+
+De acordo com o objetivo para o qual são otimizados, os modelos de linguagem podem ser agrupados em duas categorias principais: modelos geradores e modelos de representação (modelos de \textit{embeddings}).
+
+\textbf{Modelos Geradores:} São projetados para prever e gerar sequências de texto. Em sua forma mais comum, utilizam arquiteturas baseadas apenas em decodificadores (\textit{decoder-only}) e empregam atenção causal para garantir que cada \textit{token} seja gerado considerando apenas os \textit{tokens} anteriores da sequência. Essa característica preserva a natureza autorregressiva do processo de geração~\cite{NIPS2017_3f5ee243} e constitui a base de modelos como GPT~\cite{radford_improving_nodate, brown2020languagemodelsfewshotlearners}, Llama~\cite{touvron2023llamaopenefficientfoundation} e Mistral~\cite{jiang2023mistral7b}. Esses modelos são amplamente utilizados em tarefas de geração de texto, conversação, sumarização e resposta a perguntas.
+
+
+\textbf{Modelos de Embeddings:} São otimizados para produzir representações vetoriais densas capazes de capturar a semântica do texto. Tradicionalmente, esses modelos foram construídos a partir de arquiteturas baseadas apenas em codificadores (\textit{encoder-only}), como o BERT (\textit{Bidirectional Encoder Representations from Transformers})~\cite{devlin2019bertpretrainingdeepbidirectional}, utilizando atenção bidirecional para incorporar informações provenientes de toda a sequência simultaneamente. O resultado é um vetor numérico que representa o significado global do texto e pode ser utilizado em tarefas de recuperação de informação, busca semântica, agrupamento e classificação.
+
+
+O conceito de contexto desempenha um papel fundamental em ambas as categorias. Em modelos de linguagem, o contexto corresponde à quantidade máxima de \textit{tokens} que podem ser processados simultaneamente durante uma única inferência. As primeiras gerações de modelos de representação, baseadas em arquiteturas codificadoras, frequentemente apresentavam limitações de contexto relativamente reduzidas, dificultando a representação de documentos longos e a captura de dependências textuais extensas.
+
+Recentemente, a área de recuperação de informação experimentou uma mudança metodológica significativa com a adoção de arquiteturas \textit{decoder-only} (LLMs) para a tarefa de \textit{embedding}, estabelecendo o atual estado da arte~\cite{tao2025llmseffectiveembeddingmodels}. Modelos modernos de \textit{embeddings}, como o Qwen3-Embedding~\cite{zhang2025qwen3embeddingadvancingtext} e o NV-Embed~\cite{lee2025nvembed}, demonstram a versatilidade de adaptar LLMs por meio de aprendizado contrastivo e técnicas eficientes de treinamento~\cite{tao2025llmseffectiveembeddingmodels}.
+
+Essa nova geração de modelos combina as capacidades de compreensão semântica dos modelos de representação tradicionais com características herdadas dos LLMs modernos. Em particular, esses modelos podem ser condicionados por instruções textuais que especificam a finalidade da representação gerada, permitindo otimizar os vetores para diferentes cenários, como recuperação, classificação ou agrupamento~\cite{nie2025textembeddingmeetslarge, zhang2025qwen3embeddingadvancingtext}. Além disso, suportam janelas de contexto significativamente maiores do que aquelas observadas em modelos codificadores clássicos, possibilitando a geração de representações mais ricas para documentos extensos e complexos. Como resultado, modelos de \textit{embeddings} baseados em LLMs vêm alcançando desempenho competitivo e, em diversos \textit{benchmarks} de recuperação de informação, estabelecendo o estado da arte (\textit{State of the Art}, SOTA).
+
+
+
+\section{Recuperação de Informação}
+
+A Recuperação de Informação (RI) é o processo computacional de pesquisar e retornar documentos relevantes de uma coleção em resposta a uma consulta submetida por um usuário~\cite{thakur2021beirheterogenousbenchmarkzeroshot}. Originalmente central para motores de busca na internet, a RI tornou-se um componente indispensável em sistemas de perguntas e respostas e arquiteturas de RAG, servindo como o primeiro estágio para fornecer contexto externo a grandes modelos de linguagem~\cite{word2passage, 10.1145/3748304}. Os métodos de recuperação classificam-se fundamentalmente em abordagens lexicais, densas e híbridas:
+
+\textbf{Recuperação Lexical (ou Esparsa):} Historicamente, a área de RI foi dominada por modelos baseados em contagem de palavras e frequências, como TF-IDF e BM25~\cite{thakur2021beirheterogenousbenchmarkzeroshot}. Esses métodos operam em um espaço de representação vetorial esparso de alta dimensionalidade e atribuem pontuações de relevância baseadas na correspondência exata de termos (palavras-chave) entre a consulta e os documentos~\cite{10978393}. A recuperação lexical é valorizada por sua eficiência computacional, interpretabilidade e robustez em cenários onde os dados são diferentes do domínio de treinamento (\textit{domain shift})~\cite{word2passage}. No entanto, esses modelos não compreendem a linguagem natural e sofrem com a incompatibilidade de vocabulário (\textit{vocabulary mismatch}), uma vez que falham em recuperar documentos que utilizam sinônimos ou termos semanticamente semelhantes à consulta, mas sem sobreposição lexical exata~\cite{thakur2021beirheterogenousbenchmarkzeroshot, word2passage}.
+
+\textbf{Recuperação Densa (baseada em \textit{embeddings}):} A recuperação densa utiliza redes neurais profundas, frequentemente baseadas na arquitetura Transformer, para codificar e projetar tanto as consultas quanto os documentos em vetores densos dentro de um espaço latente compartilhado~\cite{10.1145/3748304}. A similaridade entre a consulta e os documentos é calculada por meio de funções geométricas contínuas, como o produto interno ou a similaridade de cosseno. Ao capturar relações semânticas e contextuais, os modelos recuperadores densos resolvem as limitações da incompatibilidade de vocabulário, mapeando conceitos similares para regiões próximas no espaço vetorial. Contudo, essas abordagens geralmente demandam grandes volumes de dados rotulados para o treinamento e podem apresentar quedas de desempenho em domínios não vistos (cenários \textit{zero-shot})~\cite{word2passage}.
+
+\textbf{Recuperação Híbrida e Reclassificação:} Métodos híbridos combinam as pontuações e representações das abordagens lexicais e densas. Como os métodos esparsos e densos capturam características de relevância distintas (correspondência de termos e representação semântica, respectivamente), a integração de ambos tende a melhorar a precisão e a robustez geral do sistema~\cite{gao2024retrievalaugmentedgenerationlargelanguage}. Adicionalmente, arquiteturas com múltiplos vetores ou modelos de interação tardia (\textit{late-interaction}), bem como o uso de reclassificadores (\textit{cross-encoders} ou \textit{rerankers}), são frequentemente empregados para refinar a lista inicial de documentos recuperados. A reclassificação avalia a relação consulta-documento de forma mais minuciosa, melhorando as métricas de qualidade em troca de maior latência computacional~\cite{thakur2021beirheterogenousbenchmarkzeroshot, 10.1145/3748304}.
+
+\section{Geração Aumentada por Recuperação (RAG)}
+
+A Geração Aumentada por Recuperação (\textit{Retrieval-Augmented Generation}, RAG) integra modelos de linguagem com mecanismos de recuperação de informações, permitindo o acesso a bases de conhecimento externas durante a inferência para mitigar alucinações e a dependência de dados estáticos de treinamento~\cite{gao2024retrievalaugmentedgenerationlargelanguage, sbbd, lewis2021retrievalaugmentedgenerationknowledgeintensivenlp}. O funcionamento do RAG divide-se em três etapas principais: a indexação, que segmenta e vetoriza os documentos da base de conhecimento; a recuperação, que busca os segmentos mais relevantes para a consulta do usuário; e a geração, na qual o modelo sintetiza a resposta baseando-se estritamente no contexto previamente recuperado~\cite{gao2024retrievalaugmentedgenerationlargelanguage}, conforme ilustrado na Figura~\ref{fig:rag-architecture}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[scale=0.30]{images/rag_vanilla.pdf}
+    \caption{Arquitetura geral do processo de Geração Aumentada por Recuperação (RAG), destacando as etapas de indexação dos documentos, recuperação dos segmentos mais relevantes e geração de respostas fundamentadas no contexto recuperado.}
+    \label{fig:rag-architecture}
+\end{figure}
+
+
+A arquitetura geralmente utiliza recuperadores esparsos ou densos combinados a modelos geradores. Recentemente, SLMs têm sido adotados na etapa de geração para reduzir os custos computacionais e de armazenamento, viabilizando o uso do RAG em ambientes com recursos limitados~\cite{sbbd, Leveraging-Fine-Tuned-3GPP}.
+
+Embora o RAG possa operar sem modificações nos modelos pré-treinados, a sua adaptação a domínios técnicos e especializados requer o ajuste fino dos seus componentes~\cite{fan2024surveyragmeetingllms}. As principais estratégias de treinamento, ilustradas na Figura~\ref{fig:rag-training-strategies}, classificam-se em:
+\begin{itemize}
+    \item \textbf{Independente:} O modelo recuperador e o modelo gerador são otimizados separadamente como processos isolados, sem interação direta durante o treinamento.
+    \item \textbf{Sequencial:} Um módulo é ajustado primeiramente e seus parâmetros são congelados para orientar e estabilizar o treinamento do módulo subsequente, podendo-se priorizar o modelo recuperador ou o modelo gerador.
+    \item \textbf{Conjunto:} Emprega um paradigma de ponta a ponta (\textit{end-to-end}, E2E) para otimizar simultaneamente os parâmetros dos modelos recuperador e gerador, melhorando a sinergia entre a busca de conhecimento e a formulação da resposta.
+\end{itemize}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[scale=0.32]{images/RAG-training.png}
+    \caption{Principais estratégias de treinamento de sistemas RAG: treinamento independente, sequencial e conjunto (E2E). Fonte: Fan et al.~\cite{fan2024surveyragmeetingllms}.}
+    \label{fig:rag-training-strategies}
+\end{figure}
+
+\section{Técnicas de Ajuste Fino Eficientes em Parâmetros}
+
+O treinamento de modelos de linguagem na sua totalidade exige a atualização de todos os parâmetros, o que demanda recursos computacionais e capacidade de armazenamento~\cite{hu2022lora}. Para contornar essas exigências, as técnicas de Ajuste Fino Eficientes em Parâmetros (\textit{Parameter-Efficient Fine-Tuning}, PEFT) realizam a adaptação do modelo modificando apenas um subconjunto de parâmetros, enquanto os pesos originais do modelo pré-treinado permanecem congelados~\cite{hu2022lora, Leveraging-Fine-Tuned-3GPP}.
+
+As abordagens de PEFT dividem-se em diferentes estratégias estruturais. Os adaptadores (\textit{adapters}), por exemplo, funcionam inserindo pequenas camadas adicionais na rede neural da arquitetura original. Outros métodos focam nas representações de entrada, como o \textit{prefix-tuning} e o \textit{prompt tuning}, que atuam adicionando \textit{tokens} treináveis contínuos junto ao texto processado pelo modelo~\cite{hu2022lora}.
+
+A técnica \textit{Low-Rank Adaptation} (LoRA) é uma das metodologias PEFT mais eficazes para reduzir o número de parâmetros sem introduzir latência adicional durante a inferência. O conceito básico do LoRA parte do princípio de que as modificações necessárias nos pesos do modelo para aprender uma nova tarefa possuem um posto reduzido (\textit{low rank}), ou seja, a informação essencial da adaptação concentra-se em um subespaço de baixa dimensão.
+
+Em vez de alterar a matriz original de parâmetros, o LoRA congela esses pesos e adiciona matrizes de decomposição de posto reduzido que são treinadas paralelamente. O funcionamento conceitual e arquitetural desta técnica pode ser observado na Figura~\ref{fig:lora_architecture}. Essa abordagem assegura a adaptação a novos domínios de forma eficiente, dispensando a necessidade de calcular gradientes para toda a rede neural e diminuindo o consumo de memória~\cite{Leveraging-Fine-Tuned-3GPP}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.45\textwidth]{images/lora.png}
+    \caption{Ilustração do mecanismo de \textit{Low-Rank Adaptation} (LoRA), no qual os pesos originais do modelo permanecem congelados e apenas matrizes de baixa dimensão são treinadas para adaptar o modelo a novas tarefas. Fonte: Hu et al.~\cite{hu2022lora}.}
+    \label{fig:lora_architecture}
+\end{figure}
+
+\section{Expansão de Consultas}
+
+A expansão de consultas (\textit{query expansion}) é uma técnica utilizada em sistemas de recuperação de informação para mitigar o problema da incompatibilidade de vocabulário (\textit{vocabulary mismatch}), que ocorre quando os termos inseridos pelo usuário diferem lexicalmente ou semanticamente das palavras presentes nos documentos relevantes do \textit{corpus}~\cite{kdir25, Vega2026RFG}. A finalidade desta técnica é enriquecer a consulta original mediante a incorporação de termos, conceitos ou contextos complementares, com o propósito de melhorar a eficácia do sistema e aumentar a probabilidade de recuperar documentos pertinentes~\cite{chen-etal-2024-analyze}.
+
+Com a integração dos LLMs, as estratégias de expansão de consultas podem ser classificadas em dois grupos principais, dependendo da fonte de conhecimento empregada. A Figura~\ref{fig:query-expansion-strategies} apresenta uma visão geral dessa taxonomia:
+
+    \begin{figure}[ht]
+    \centering
+    \includegraphics[scale=0.35]{images/expansion_tipos.pdf}
+    \caption{Comparação entre estratégias de expansão de consultas baseadas em LLMs. (a) Expansão fundamentada apenas no conhecimento paramétrico do modelo. (b) Expansão fundamentada por Feedback de Pseudo-Relevância (PRF).}
+    \label{fig:query-expansion-strategies}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Expansão baseada no conhecimento paramétrico do modelo:} Esta abordagem utiliza as capacidades generativas dos LLMs para criar texto adicional, baseando-se exclusivamente no conhecimento internalizado nos parâmetros do modelo durante a sua fase de pré-treinamento. Métodos representativos desta categoria, como HyDE~\cite{gao-etal-2023-precise} e Query2Doc~\cite{wang2023querydoc}, instruem o modelo a gerar documentos hipotéticos, respostas ou palavras-chave a partir da consulta, que são subsequentemente concatenados ao texto original para realizar a busca. Por operarem de forma independente de uma recuperação inicial, estas técnicas não dependem da qualidade dos documentos existentes no \textit{corpus}. Contudo, apresentam uma vulnerabilidade estrutural: ao carecer de ancoragem empírica nos dados alvo, o modelo pode gerar informações não factuais (alucinações) ou conteúdo desconexo dos documentos reais. A introdução de vocabulário não fundamentado pode diluir o sinal de relevância original e provocar o desvio da consulta (\textit{query drift}), o que resulta em uma degradação do desempenho geral, particularmente quando se empregam modelos de recuperação densos robustos~\cite{kdir25}.
+
+    
+
+    \item \textbf{Expansão fundamentada mediante Feedback de Pseudo-Relevância (PRF):} Para resolver as limitações da expansão puramente paramétrica, um segundo grupo de abordagens combina a geração dos LLMs com mecanismos de \textit{Pseudo-Relevance Feedback} (PRF)~\cite{rocchio_xxiii_nodate}. Em vez de depender apenas da memória do modelo, o sistema realiza primeiramente uma recuperação inicial para extrair um subconjunto preliminar de documentos com base na consulta original. Esses documentos extraídos operam como uma âncora contextual que fundamenta o LLM, guiando-o durante a síntese de novas interpretações, documentos hipotéticos ou formulações de consultas~\cite{Vega2026RFG}. Ao obrigar o processo generativo a apoiar-se nas evidências e no vocabulário presentes no \textit{corpus} de destino, este delineamento metodológico restringe a ocorrência de alucinações e controla o desvio da consulta (\textit{query drift}). Arquiteturas como RFG~\cite{kdir25} e CSQE~\cite{lei-etal-2024-corpus} demonstram que fundamentar a geração em informações extraídas do \textit{corpus} fomenta uma exploração semântica diversa, garantindo ao mesmo tempo representações fiéis aos dados reais.
+\end{itemize}
+
+% \section
+\section{Síntese}
+\label{sec:4_sintese}
+
+Os conceitos discutidos neste capítulo, desde a evolução dos Transformers e dos SLMs até as estratégias de PEFT, recuperação densa e expansão de consultas via PRF, constituem o alicerce teórico indispensável para sustentar a hipótese desta dissertação. A articulação desses elementos evidencia que a superação do \textit{query drift} e a mitigação de alucinações em domínios fechados requerem uma integração coesa e ciente de contexto entre os componentes do sistema. Para mensurar com precisão os impactos práticos das estratégias propostas, estabeleceu-se a necessidade de um ambiente experimental rigoroso. O capítulo a seguir apresenta a metodologia de construção do \textit{benchmark} padronizado E2E, detalhando a seleção e adaptação dos conjuntos de dados especializados que viabilizam a avaliação empírica das contribuições deste trabalho.
+
+
+

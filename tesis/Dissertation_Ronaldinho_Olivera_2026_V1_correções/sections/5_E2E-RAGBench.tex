@@ -1,0 +1,290 @@
+\chapter{E2E-RAGBench: Benchmark para Avaliação End-to-End em Domínios Especializados}
+\label{cap:benchmark}
+
+%\section{Introdução}
+A avaliação de sistemas de RAG em domínios especializados exige métricas integradas que superem a análise isolada dos componentes de recuperação de informação (\textit{Information Retrieval}, IR) ou de resposta a perguntas (\textit{Question Answering}, QA). Em cenários de domínio fechado, a efetividade global do sistema depende de forma indissociável de duas etapas: (i) a capacidade do modelo recuperador em identificar evidências relevantes num \textit{corpus} delimitado e (ii) a capacidade do modelo gerador em sintetizar respostas fundamentadas nessas evidências.
+
+Contudo, a literatura atual apresenta um duto metodológico na avaliação de arquiteturas RAG. Por um lado, os \textit{benchmarks} tradicionais de busca priorizam métricas exclusivas de recuperação sobre \textit{corpora} extensos, ignorando a etapa de síntese generativa~\cite{thakur2021beirheterogenousbenchmarkzeroshot, muennighoff2023mtebmassivetextembedding}. Por outro lado, os \textit{benchmarks} recentes voltados para RAG concentram-se na análise das respostas produzidas sob contextos estáticos ou pré-selecionados, desconsiderando a dinâmica do mecanismo de busca dinâmico e a disponibilidade de partições destinadas ao treinamento de componentes~\cite{friel_ragbench_2025, niu_ragtruth_2024, wang_domainrag_2024}.
+
+Para preencher essa lacuna, este capítulo responde ao Objetivo Específico \textbf{OE1} desta dissertação, apresentando a formalização e caracterização do \textbf{E2E-RAGBench}, um \textit{benchmark} padronizado para a avaliação de ponta a ponta (\textit{end-to-end}, E2E) de \textit{pipelines} RAG em domínios técnicos especializados. O \textit{benchmark} proposto adapta e harmoniza quatro conjuntos de dados públicos originais: Qasper~\cite{dasigi-etal-2021-dataset}, BioASQ~\cite{muller_bioasq_2015}, NarrativeQA~\cite{narrativeqa} e Telco-DPR~\cite{10978393}, resultando em quatro subconjuntos adaptados (Qasper-RAG, BioASQ-RAG, NarrativeQA-RAG e Telco-DPR-RAG) organizados em um esquema comum estendido com anotações de referência para geração e partições disjuntas por consulta.
+
+A estrutura deste capítulo organiza-se da seguinte forma: a Seção~\ref{sec:3-trabalhos} analisa os \textit{benchmarks} existentes na literatura e fundamenta o posicionamento do E2E-RAGBench; a Seção~\ref{sec:3-requisitos} formaliza os requisitos de projeto e o formato de dados padronizado; a Seção~\ref{sec:3-pipeline} detalha o \textit{pipeline} de construção e adaptação dos dados, abrangendo desde a seleção dos domínios até o processamento individual dos conjuntos; a Seção~\ref{sec:3-estatistica} apresenta a caracterização estatística dos \textit{corpora} e das respectivas partições; a Seção~\ref{sec:3-protocolo} define o protocolo de avaliação para os componentes de recuperação e geração; a Seção~\ref{sec:3-limitacoes} analisa criticamente as limitações metodológicas do \textit{benchmark}; e, por fim, a Seção~\ref{sec:3-conclusoes} sintetiza as principais conclusões do capítulo.
+
+\section{Trabalhos Relacionados}
+\label{sec:3-trabalhos}
+
+A padronização da avaliação de sistemas de busca e geração na literatura divide-se em dois paradigmas fundamentais: conjuntos focados na IR pura e \textit{frameworks} voltados para a avaliação da geração sob contexto. No primeiro grupo, os \textit{benchmarks} BEIR~\cite{thakur2021beirheterogenousbenchmarkzeroshot} e MTEB~\cite{muennighoff2023mtebmassivetextembedding} estabeleceram-se como padrões para mensurar a precisão de \textit{embeddings} e algoritmos de busca; contudo, por focarem exclusivamente em IR, não disponibilizam respostas textuais de referência nem partições treináveis (\textit{splits}) projetadas para o FT seguro de componentes em domínios específicos. No segundo grupo, infraestruturas voltadas para RAG como RAGTruth~\cite{niu_ragtruth_2024}, RAGBench~\cite{friel_ragbench_2025} e DomainRAG~\cite{wang_domainrag_2024} concentram-se na fidelidade, detecção de alucinações e qualidade da resposta gerada, mas negligenciam a etapa de recuperação dinâmica e a avaliação isolada do mecanismo de busca sobre \textit{corpora} brutos indexáveis.
+
+Essas abordagens orientadas à geração apresentam limitações metodológicas estruturais quando aplicadas ao ciclo de vida RAG completo. Especificamente, o RAGTruth omite o mecanismo de busca ao fornecer contextos estáticos fixos de três passagens sem mapeamento explícito de evidências (\textit{gold passages})~\cite{niu_ragtruth_2024}. Além disso, o RAGBench não disponibiliza o \textit{corpus} bruto geral para processos de indexação personalizados e força a inclusão sistemática do documento relevante no contexto, omitindo as falhas de busca comuns em produção~\cite{friel_ragbench_2025}; e o DomainRAG, além de estar delimitado ao idioma chinês e ao domínio de admissão universitária, trata o recuperador como um elemento secundário da experimentação. Como resultado, o estado da arte carece de uma infraestrutura que integre \textit{corpora} brutos, anotações de relevância por passagem, respostas de referência e partições adequadas ao treinamento de modelos em domínios fechados.
+
+Neste contexto, o \textbf{E2E-RAGBench} soluciona essas lacunas ao disponibilizar \textit{corpora} brutos para indexação, anotações de relevância a nível de passagem (\textit{qrels}), respostas textuais de referência e partições disjuntas por consulta (\textit{train}, \textit{dev} e \textit{test}) em quatro domínios técnicos especializados. Esta arquitetura possibilita tanto a avaliação isolada e o FT individual de cada componente (modelo recuperador e modelo gerador) quanto o diagnóstico integrado do desempenho do \textit{pipeline} RAG de ponta a ponta. A Tabela~\ref{tab:comparacao_benchmarks} contrasta as características dos \textit{benchmarks} consolidados com a proposta deste trabalho, evidenciando a lacuna metodológica preenchida pelo \textit{benchmark} desenvolvido nesta dissertação.
+
+
+\begin{table}[htbp]
+\caption{Comparação metodológica entre o E2E-RAGBench e os \textit{benchmarks} consolidados da literatura.}
+\label{tab:comparacao_benchmarks}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{Xccccc}
+\toprule
+\textbf{Benchmark} & \textbf{\begin{tabular}[c]{@{}c@{}}Corpus Bruto\\ Indexável\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Avaliação\\ IR Isolada\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Respostas de\\ Referência\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Partições\\ Fine-Tuning\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Avaliação\\ End-to-End\end{tabular}} \\ \midrule
+BEIR~\cite{thakur2021beirheterogenousbenchmarkzeroshot} / MTEB~\cite{muennighoff2023mtebmassivetextembedding} & \cmark& \cmark& \xmark  & \xmark  & \xmark  \\
+RAGTruth~\cite{niu_ragtruth_2024} & \xmark  & \xmark  & \cmark& Parcial  & \xmark  \\
+RAGBench~\cite{friel_ragbench_2025} & \xmark  & \xmark  & \cmark& \cmark  & Parcial \\
+DomainRAG~\cite{wang_domainrag_2024} & \cmark& Parcial & \cmark& Parcial  & Parcial \\
+\textbf{E2E-RAGBench} & \textbf{\cmark} & \textbf{\cmark} & \textbf{\cmark} & \textbf{\cmark} & \textbf{\cmark} \\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Requisitos  e Formato Padronizado}
+\label{sec:3-requisitos}
+
+O objetivo principal do \textit{benchmark} é fornecer cinco requisitos metodológicos e operacionais:
+\begin{enumerate}
+    \item \textbf{Delimitação de Domínio Fechado:} Cada subconjunto foca-se em um \textit{corpus} especializado cujas distribuições vocabulares e semânticas se distanciam do texto geral de pré-treino.
+    \item \textbf{Evidência Anotada a Nível de Passagem:} As consultas possuem anotações de relevância (\textit{qrels}) que estabelecem a correspondência explícita entre a pergunta e os \textit{chunks} do \textit{corpus}.
+    \item \textbf{Respostas de Referência:} Cada consulta inclui ao menos uma resposta textual de referência, viabilizando a mensuração do desempenho do componente generativo.
+    \item \textbf{Partições Treináveis e Disjuntas por Consulta:} A divisão em partições de treino (\textit{train}), validação (\textit{dev}) e teste (\textit{test}) previne a contaminação de avaliação (\textit{data leakage}) ao nível dos identificadores de consulta durante o FT.
+    \item \textbf{Compatibilidade Operacional:} O formato dos dados permite o carregamento direto por adaptadores do MTEB para tarefas de IR e por \textit{frameworks} de avaliação de geração como RAGAS e métricas tradicionais de PLN.
+\end{enumerate}
+
+O esquema resultante adota uma estrutura de dados baseada nos formatos padronizados dos \textit{benchmarks} BEIR e MTEB, expandindo as suas definições originais mediante a inclusão dos subconjuntos \texttt{answers} e \texttt{retrieved\_docs}. Esta modificação viabiliza tanto a avaliação isolada do componente generativo quanto a análise detalhada do fluxo intermediário de recuperação. A estrutura dos conjuntos de dados, juntamente com a descrição dos respectivos campos e funções metodológicas, pode ser visualizada na Tabela~\ref{tab:esquema_benchmark}.
+
+\begin{table}[ht]
+\caption{Estrutura de campos e funções do esquema do \textit{benchmark}, evidenciando a expansão face ao padrão BEIR/MTEB.}
+\label{tab:esquema_benchmark}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.5cm}|c|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Subconjunto} & \textbf{Origem} & \textbf{Campos Principais} & \textbf{Função Metodológica} \\ \midrule
+\texttt{corpus} & Padrão BEIR/MTEB & \texttt{id}, \texttt{title}, \texttt{text} (+ \texttt{section\_name} no Qasper-RAG) & Memória não paramétrica para indexação e busca. \\ \hline
+\texttt{queries} & Padrão BEIR/MTEB & \texttt{id}, \texttt{text} & Conjunto de consultas estratificado por partição. \\ \hline
+\texttt{qrels} & Padrão BEIR/MTEB & \texttt{query\_id}, \texttt{corpus\_id}, \texttt{score} & Anotações de relevância (binária). \\ \hline
+\texttt{answers} & Expansão Proposta & \texttt{query\_id}, \texttt{answer} & Texto de referência para a avaliação de geração. \\ \hline
+\texttt{top\_ranked}\newline \textit{(Qasper-RAG)} & Padrão MTEB & \texttt{query-id}, \texttt{corpus-ids} & Avaliação da recuperação restrita aos \textit{chunks} de um documento específico, em oposição à busca sobre o \textit{corpus} total. \\ \hline
+\texttt{retrieved\_docs}\newline \textit{(opcional)} & Expansão Proposta & \texttt{query\_id}, \texttt{corpus\_id}, \texttt{rank}, \texttt{is\_relevant} & Registro intermediário da etapa de recuperação, composto pelos 10 \textit{chunks} mais semelhantes obtidos pelo modelo \texttt{Qwen/Qwen3-Embedding-4B}, sinalizando com o valor \texttt{true} aqueles que pertencem às passagens de referência (\textit{gold passages}). \\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Pipeline de Construção e Adaptação dos Dados}
+\label{sec:3-pipeline}
+O processo de transformação dos dados brutos até a publicação dos conjuntos padronizados seguiu um \textit{pipeline} estruturado. Inicialmente, a \textbf{Seleção de Domínios e Datasets} definiu as fontes de dados originais para garantir diversidade terminológica e de contexto. Em seguida, a etapa de \textbf{Filtragem e Segmentação (\textit{Chunking})} processou os documentos longos em unidades indexáveis otimizadas para recuperação, assegurando também a correspondência precisa entre as passagens de texto e as respectivas anotações de relevância, removendo ambiguidades. Com os dados limpos, procedeu-se à \textbf{Construção dos Pares}, agregando consultas (\textit{queries}), respostas (\textit{answers}) e anotações (\textit{qrels}). Para viabilizar um ajuste fino sem contaminação, a \textbf{Definição de Partições} garantiu a separação rigorosa (\textit{train}, \textit{dev}, \textit{test}) ao nível da consulta. Por fim, a \textbf{Formatação e Publicação} estruturou os artefatos adaptados no padrão expansivo adotado e disponibilizou-os no repositório Hugging Face Hub. Todo este fluxo metodológico é ilustrado na Figura~\ref{fig:pipeline_bench}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[scale=0.39]{images/pipeline_bench2.pdf}
+    \caption{Etapas do \textit{pipeline} de processamento e padronização.}
+    \label{fig:pipeline_bench}
+\end{figure}
+
+\subsection{Passo 1: Seleção dos Domínios}
+
+A primeira etapa do \textit{pipeline} consistiu em identificar conjuntos de dados adequados à avaliação E2E de sistemas RAG em domínio fechado. Em concreto, buscaram-se recursos que reunissem, de forma conjunta: (i)~um \textbf{\textit{corpus}} documental indexável; (ii)~\textbf{perguntas} formuladas em linguagem natural; (iii)~\textbf{respostas} de referência; e (iv)~\textbf{relações ouro} (\textit{qrels}) entre cada pergunta e o(s) documento(s)/passagem(ns) que fundamentam a resposta. Adicionalmente, exigiu-se que esses conjuntos tivessem sido \textbf{criados e/ou validados na íntegra mediante anotação humana com especialistas} do domínio, e não por rotulagem automática ou puramente sintética, de modo a assegurar a confiabilidade das evidências e das respostas de referência.
+
+Com base nesses critérios, selecionaram-se quatro conjuntos de dados originais: \textbf{Qasper}~\cite{dasigi-etal-2021-dataset} (literatura científica de PLN), \textbf{BioASQ}~\cite{muller_bioasq_2015} (biomedicina), \textbf{NarrativeQA}~\cite{narrativeqa} (narrativa/literatura) e \textbf{Telco-DPR}~\cite{10978393} (telecomunicações). A Tabela~\ref{tab:exemplos_dominio} descreve, para cada \textit{dataset}, um exemplo de pergunta, a resposta de referência e um trecho da passagem ouro associada.
+
+\begin{table}[htbp]
+\caption{Exemplos de pergunta, resposta de referência e passagem ouro em cada domínio do \textit{benchmark}.}
+\label{tab:exemplos_dominio}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.2cm}|X|X|X}
+\toprule
+\textbf{Dataset Original} & \textbf{Pergunta} & \textbf{Resposta} & \textbf{Passagem ouro (trecho)} \\ \midrule
+\textbf{Qasper} & How big is the ANTISCAM dataset? & 220 human-human dialogs. The average conversation length is 12.45 turns and the average utterance length is 11.13 words. & \textit{``To enrich available non-collaborative task datasets, we created a corpus of human-human anti-scam dialogs\ldots''} (parágrafo do artigo) \\ \hline
+\textbf{BioASQ} & Has strimvelis been approved by the European Medicines Agency? & Yes, the gene therapy Strimvelis has been approved by the European Medicines Agency. & \textit{``Strimvelis \ldots is the first ex vivo stem cell gene therapy approved by the European Medicines Agency (EMA)\ldots''} (\textit{abstract} PubMed) \\ \hline
+\textbf{NarrativeQA} & Who is Mark Hunter? & A loner and outsider student with a radio station. & \textit{``Mark Hunter \ldots starts an FM pirate radio station\ldots Mark is a loner, an outsider\ldots''} (\textit{summary} do documento) \\ \hline
+\textbf{Telco-DPR} & What is the applicable frequency range for the RMa pathloss model? & $0.5 < f_c < f_H$\,GHz, where $f_H = 30$\,GHz. & Trecho técnico da especificação 3GPP (TR~38.901) com a tabela de modelos de \textit{pathloss}, incluindo o intervalo de frequência do modelo RMa. \\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Passos 2 a 6: Processamento e Adaptação por Conjunto de Dados}
+
+Após a seleção, os dados brutos originais de cada domínio foram submetidos às etapas de filtragem, alinhamento e formatação para produzir a versão adaptada no esquema do \textbf{E2E-RAGBench}. Os procedimentos específicos aplicados a cada fonte são detalhados a seguir:
+
+\paragraph{Qasper-RAG (Adaptado a partir de Qasper)}
+\begin{itemize}
+    \item \textbf{Fonte:} Foram utilizados os dados originais do \textit{dataset} Qasper~\cite{dasigi-etal-2021-dataset}\footnote{Disponível em \url{https://huggingface.co/datasets/allenai/qasper}.}.    
+    \item \textbf{Corpus:} Cada artigo científico é segmentado em um \textit{chunk} referente ao \textit{abstract} e em \textit{chunks} correspondentes aos parágrafos do texto principal. Os identificadores assumem o formato \texttt{\{paper\_id\}\_\{índice\}}. O texto indexado resulta da concatenação dos campos \texttt{title}, \texttt{section\_name} e \texttt{text}.
+    \item \textbf{Processamento:} Consultas sem resposta ou cuja evidência estava associada a elementos flutuantes não textuais (anotações do tipo \texttt{FLOAT SELECTED}, referentes a tabelas ou figuras estruturadas incompatíveis com a indexação de texto linear) foram removidas. As anotações de evidência remanescentes foram alinhadas por correspondência textual exata e normalizada.
+    \item \textbf{Partições:} Não há reembaralhamento. As partições da versão adaptada preservam as originais do Qasper: \texttt{train}$\rightarrow$\texttt{train}, \texttt{validation}$\rightarrow$\texttt{dev} e \texttt{test}$\rightarrow$\texttt{test}. O \textit{corpus} é único e compartilhado entre as três partições, reunindo os \textit{chunks} dos artigos de todas elas. 
+    \item \textbf{Modo \textit{paper-scoped}:} Além da recuperação sobre o \textit{corpus} completo, o subconjunto \texttt{top\_ranked} restringe os candidatos aos \textit{chunks} do próprio artigo da consulta, permitindo avaliar a IR em um espaço de busca delimitado.
+\end{itemize}
+
+\paragraph{BioASQ-RAG e BioASQ-RAG-Resplit (Adaptados a partir de BioASQ)}
+\begin{itemize}
+    \item \textbf{Fonte:} Foram utilizados os dados de treino e teste (\textit{golden}) da Task 13B do BioASQ~\cite{muller_bioasq_2015}\footnote{Disponível em \url{https://participants-area.bioasq.org/datasets/}.}.
+    \item \textbf{Corpus:} \textit{Abstracts} do PubMed, identificados por PubMed ID (PMID).
+    \item \textbf{Reestruturação das Partições (\textit{Resplit}):} A partição \textit{golden} original da Task 13B (340 consultas) apresenta dimensão reduzida para assegurar o poder estatístico em testes de hipótese comparativos entre variantes de ajuste fino. Por conseguinte, reuniram-se as 5.729 consultas disponíveis do BioASQ original, procedendo-se a um reembaralhamento aleatório (semente 42) e redistribuição proporcional: 20\% para teste, 16\% para validação e 64\% para treino. As 340 consultas do teste \textit{golden} original foram redistribuídas entre as novas partições. Todos os testes reportados nesta dissertação utilizam esta variante adaptada (\textit{BioASQ-RAG-Resplit}).
+\end{itemize}
+
+\paragraph{NarrativeQA-RAG (Adaptado a partir de NarrativeQA)}
+\begin{itemize}
+    \item \textbf{Fonte:} Foram utilizados os dados originais do \textit{dataset} NarrativeQA~\cite{narrativeqa}\footnote{Disponível em \url{https://huggingface.co/datasets/deepmind/narrativeqa}.}.
+    \item \textbf{Corpus:} Indexam-se exclusivamente os resumos (\textit{summaries}) da Wikipedia associados aos documentos, omitindo os livros e roteiros integrais. Esta decisão restringe o tamanho do \textit{corpus}, viabilizando o processamento por modelos de \textit{embedding} com janelas de contexto limitadas.
+    \item \textbf{Processamento:} Mantém-se uma relação predominantemente unitária entre consulta e documento relevante, sendo a resposta de referência definida pela anotação mais longa disponível.
+\end{itemize}
+
+\paragraph{Telco-DPR-RAG (Adaptado a partir de Telco-DPR)}
+\begin{itemize}
+    \item \textbf{Fonte:} Foram utilizados os dados originais do \textit{dataset} Telco-DPR~\cite{10978393}\footnote{Disponível em \url{https://huggingface.co/datasets/thainasaraiva/Telco-DPR}.}.
+    \item \textbf{Corpus:} União das partições de passagens \texttt{small} e \texttt{extended} do Telco-DPR. O título indexado combina o título do documento técnico e a seção correspondente das normas 3GPP. O texto incorpora, quando presente, tabelas e seus resumos.
+    \item \textbf{Processamento e Características:} O \textit{corpus} caracteriza-se por uma elevada especificidade terminológica e presenças pontuais de tabelas convertidas em texto. A partição de validação foi obtida isolando 20\% das consultas de treino originais utilizando a semente determinística 42.
+\end{itemize}
+
+Os artefatos adaptados resultantes deste \textit{pipeline} de construção e padronização encontram-se integralmente publicados no Hugging Face Hub, estruturados em repositórios dedicados para cada domínio de especialização: Qasper-RAG\footnote{\url{https://huggingface.co/datasets/DinoStackAI/qasper-rag}}, BioASQ-RAG-Resplit\footnote{\url{https://huggingface.co/datasets/DinoStackAI/bioasq-rag-13b-resplit}}, NarrativeQA-RAG\footnote{\url{https://huggingface.co/datasets/DinoStackAI/narrativeqa-rag}} e Telco-DPR-RAG\footnote{\url{https://huggingface.co/datasets/DinoStackAI/telco-dpr-rag}}. Esta disponibilização assegura a reprodutibilidade integral dos experimentos reportados nesta dissertação.
+
+
+\section{Caracterização Estatística}
+\label{sec:3-estatistica}
+Esta seção apresenta a caracterização estatística dos artefatos adaptados que compõem o \textit{benchmark} consolidado. Para assegurar a máxima coerência e fidelidade em relação ao cenário experimental, todas as métricas reportadas incidem sobre a formatação textual exata que é submetida aos processos de indexação e avaliação. Adicionalmente, a análise de comprimentos e distribuições de \textit{tokens} foi processada através do \textit{tokenizer} do modelo \texttt{Qwen/Qwen3-Embedding-4B}, garantindo uma medição rigorosa e alinhada com as capacidades e requisitos de processamento dos modelos adotados neste trabalho.
+
+\textbf{Dimensão do corpus e partições.}
+A Tabela~\ref{tab:resumo_benchmark} resume, para cada conjunto adaptado, o tamanho do \textit{corpus} compartilhado e o número de consultas únicas em \textit{train}, \textit{dev} e \textit{test}. O \textit{corpus} é único por domínio e indexado uma só vez; o que muda entre partições são as consultas, os \textit{qrels} e as respostas. Observa-se heterogeneidade intencional: Qasper-RAG e BioASQ-RAG oferecem \textit{corpora} densos; NarrativeQA-RAG concentra muitas consultas sobre poucos documentos longos; Telco-DPR-RAG combina \textit{corpus} moderado com relevância tipicamente singular (1 documento ouro por consulta no teste).
+
+\begin{table}[htbp]
+\caption{Visão geral dos conjuntos adaptados do \textit{benchmark}: tamanho do \textit{corpus} e número de consultas únicas por partição.}
+\label{tab:resumo_benchmark}
+\centering
+\footnotesize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Conjunto Adaptado} & \textbf{Corpus} & \textbf{Treino} & \textbf{Validação} & \textbf{Teste} & \textbf{Relevantes/consulta (teste)} \\ \midrule
+Qasper-RAG & 81.550 & 2.101 & 890 & 1.310 & 2,62 \\
+BioASQ-RAG-Resplit & 44.183 & 3.668 & 916 & 1.145 & 8,28 \\
+NarrativeQA-RAG & 1.572 & 32.507 & 3.425 & 10.479 & 1,01 \\
+Telco-DPR-RAG & 14.654 & 975 & 243 & 523 & 1,00 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Distribuição de comprimentos do corpus.}
+A Figura~\ref{fig:hist_corpus} apresenta a distribuição do comprimento dos documentos em intervalos de \textit{tokens}. Em Qasper-RAG, a massa concentra-se em torno de $\approx$ 100 a 150~\textit{tokens} (média 120,7; mediana 105). Em BioASQ-RAG e Telco-DPR-RAG, as médias situam-se perto de 340 a 350~\textit{tokens}, porém o Telco-DPR-RAG exibe cauda extrema (máximo 38.934). NarrativeQA-RAG, baseado em baseado em resumos das narrativas, é sistematicamente mais longo (média 745; mediana 772).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{images/fig_hist_intervalos_corpus_v2.pdf}
+\caption{Distribuição do comprimento do \textit{corpus} por intervalos de \textit{tokens} (média em tracejado; mediana em pontilhado).}
+\label{fig:hist_corpus}
+\end{figure}
+
+\textbf{Distribuição de comprimentos das consultas e das respostas.}
+As Figuras~\ref{fig:hist_consultas} e~\ref{fig:hist_respostas} caracterizam consultas e respostas. As consultas são curtas em todos os domínios (no teste: médias entre 9,4 e 22,1~\textit{tokens}; máximos $\leq$47), enquanto as respostas variam fortemente: curtas em NarrativeQA-RAG e Telco-DPR-RAG, e substancialmente mais longas em BioASQ-RAG (média $\approx$74~\textit{tokens} no teste). Esta assimetria consulta--documento reforça o desafio da incompatibilidade de vocabulário (\textit{vocabulary mismatch}) e motiva tanto a expansão de consultas quanto modelos de \textit{embeddings} cientes de contexto.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{images/fig_hist_intervalos_consulta_v2.pdf}
+\caption{Distribuição do comprimento das consultas por intervalos de \textit{tokens}.}
+\label{fig:hist_consultas}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{images/fig_hist_intervalos_resposta_v2.pdf}
+\caption{Distribuição do comprimento das respostas de referência por intervalos de \textit{tokens}.}
+\label{fig:hist_respostas}
+\end{figure}
+
+\textbf{Sobreposição entre partições (reutilização de documentos ouro).}
+
+É importante distinguir dois fenômenos distintos. Em primeiro lugar, o
+\textbf{\textit{corpus} é compartilhado} entre \textit{train}/\textit{dev}/\textit{test}
+por desenho (padrão BEIR): todos os documentos estão disponíveis para indexação
+em qualquer partição. Em segundo lugar, avalia-se a \textbf{reutilização de
+documentos relevantes} (\textit{gold}), isto é, dos identificadores
+\texttt{corpus\_id} que aparecem nos \textit{qrels} associados a consultas de
+uma partição e também nos \textit{qrels} de outra. Os identificadores de
+\textbf{consulta} (\texttt{query\_id}) são estritamente disjuntos entre
+partições (sobreposição $=0$ em todos os conjuntos).
+
+Formalmente, seja $R_{\text{train}}$ o conjunto de \texttt{corpus\_id} relevantes no treino e $R_{\text{test}}$ o análogo no teste. A métrica reportada é
+\[
+\frac{|R_{\text{test}} \cap R_{\text{train}}|}{|R_{\text{test}}|},
+\]
+isto é, a fração dos documentos ouro do teste que \emph{também} são ouro de alguma consulta do treino. A Tabela~\ref{tab:overlap_relevants} quantifica esse valor.
+
+\begin{table}[htbp]
+\caption{Reutilização de documentos relevantes (\textit{qrels}) entre treino e teste nos conjuntos adaptados. A coluna ``Proporção'' é $|R_{\text{test}}\cap R_{\text{train}}|/|R_{\text{test}}|$.}
+\label{tab:overlap_relevants}
+\centering
+\footnotesize
+\begin{tabular}{llcc}
+\toprule
+\textbf{Conjunto Adaptado} & \textbf{Nível} (\texttt{corpus\_id} nos \textit{qrels}) & $|R_{\text{test}}\cap R_{\text{train}}|$ & \textbf{Proporção} \\ \midrule
+Qasper-RAG & \textit{chunk} (parágrafo/abstract) & 0 & 0,0\% \\
+Qasper-RAG & artigo (\textit{paper\_id}) & 0 & 0,0\% \\
+BioASQ-RAG-Resplit & PMID (abstract PubMed) & 529 & 5,6\% \\
+NarrativeQA-RAG & documento (\textit{summary}) & 0 & 0,0\% \\
+Telco-DPR-RAG & passagem técnica & 248 & \textbf{98,8\%} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Implicações.}
+Em Qasper-RAG e NarrativeQA-RAG, a disjunção dos documentos ouro é total, o que fortalece a validade de avaliações com ajuste fino. No BioASQ-RAG-Resplit, a sobreposição é marginal (5,6\%), compatível com a reincidência de artigos PubMed em tópicos relacionados. No Telco-DPR-RAG, quase todos os documentos relevantes do teste (248 de 251) também são relevantes no treino: o ajuste fino do recuperador pode beneficiar-se de memorização de passagens ``sempre ouro'', pelo que os ganhos de IR neste domínio devem ser interpretados com cautela e, preferencialmente, em conjunto com métricas de geração e com os restantes domínios. Análise adicional por partição (\textit{dev}) e figuras auxiliares constam do Anexo~\ref{anexo:benchmark_stats}.
+
+\section{Protocolo de Avaliação}
+\label{sec:3-protocolo}
+O \textit{benchmark} foi estruturado para avaliar de forma integrada as duas etapas fundamentais de um sistema RAG, incluindo a IR e a Geração de Respostas.
+
+\subsection{Avaliação do Componente de Recuperação (IR)}
+
+Para o componente de IR, o sistema é estruturalmente compatível com os formatos dos \textit{benchmarks} BEIR~\cite{thakur2021beirheterogenousbenchmarkzeroshot} e MTEB~\cite{muennighoff2023mtebmassivetextembedding}. Contudo, para a condução dos procedimentos de avaliação, optou-se pela utilização da biblioteca oficial do MTEB\footnote{\url{https://github.com/embeddings-benchmark/mteb/}}. Esta ferramenta viabiliza a extração de um conjunto abrangente de métricas, calculadas para qualquer limiar de corte ($k$). As métricas adotadas são definidas a seguir:
+
+\begin{itemize}
+    \item \textbf{nDCG@$k$} (\textit{Normalized Discounted Cumulative Gain}): Avalia a qualidade geral do ordenamento (\textit{ranking}). Esta métrica considera a posição do documento e pressupõe que os textos mais pertinentes devem situar-se nas posições superiores da lista de resultados, aplicando um desconto logarítmico aos documentos relevantes que aparecem em posições inferiores.
+    \item \textbf{Recall@$k$} (Revocação): Mede a fração de documentos relevantes que são recuperados com sucesso dentro dos primeiros $k$ resultados extraídos, em relação ao total de documentos relevantes existentes para uma determinada consulta.
+    \item \textbf{Precision@$k$} (Precisão): Quantifica a proporção de documentos recuperados que são efetivamente relevantes dentro do conjunto dos $k$ melhores resultados obtidos.
+    \item \textbf{MAP@$k$} (\textit{Mean Average Precision}): Representa o valor médio da precisão média em todas as consultas. Fornece uma medida do desempenho geral do sistema ao considerar múltiplos documentos relevantes e as suas respectivas posições no \textit{ranking}.
+    \item \textbf{MRR@$k$} (\textit{Mean Reciprocal Rank}): Calcula a média do inverso da posição (\textit{rank}) em que o primeiro documento relevante é recuperado para cada consulta, avaliando a rapidez com que o sistema apresenta a primeira evidência correta.
+    \item \textbf{Hit Rate@$k$ / Accuracy@$k$}: Determina a proporção de consultas para as quais pelo menos um documento relevante (ou um fragmento que contenha a resposta correta) se encontra dentro dos $k$ documentos recuperados.
+\end{itemize}
+
+Apesar desta multiplicidade de indicadores, estabeleceu-se o nDCG@10 como a métrica primária e diretriz para a mensuração dos resultados de recuperação.
+
+\subsection{Avaliação do Componente Generativo e End-to-End}
+
+Após a recuperação das \textit{top}-$k$ passagens, o modelo gerador produz as respostas finais. Para avaliar este componente generativo, o \textit{benchmark} mantém compatibilidade com o \textit{framework} RAGAS~\cite{es-etal-2024-ragas}. Esta integração possibilita a avaliação por meio de métricas tradicionais de Processamento de Linguagem Natural (\textit{RAGAS Traditional NLP Metrics}\footnote{\url{https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/traditional/}}). As métricas adotadas são explicadas resumidamente a seguir:
+
+\begin{itemize}
+    \item \textbf{BLEU}: Avalia a similaridade lexical ao medir a precisão de $n$-gramas correspondentes entre o texto gerado e a resposta de referência.
+    \item \textbf{ROUGE}: Concentra-se na revocação (\textit{recall}) para mensurar a sobreposição de conteúdo. A sua variante ROUGE-L, por exemplo, avalia a fluência e a ordem do conteúdo identificando a maior subsequência comum.
+    \item \textbf{Exact Match}: Determina se a resposta gerada corresponde de forma estritamente idêntica à resposta de referência palavra por palavra.
+    \item \textbf{String Presence}: Verifica binariamente se determinadas sequências de caracteres ou palavras contidas na resposta de referência estão presentes na resposta gerada pelo modelo.
+    \item \textbf{chrF Score}: Calcula a similaridade textual baseada na precisão e revocação de $n$-gramas de caracteres, conferindo robustez métrica perante variações morfológicas no texto.
+    \item \textbf{Non-LLM String Similarity}: Aplica algoritmos computacionais determinísticos (como a distância de Levenshtein, Jaro ou Hamming) para quantificar a proximidade estrutural entre os textos, sem recorrer a arquiteturas de redes neurais ou LLMs.
+    \item \textbf{Semantic Similarity} (Similaridade Semântica): Avalia a semelhança semântica entre uma resposta gerada e uma resposta de referência (\textit{ground truth}). Este indicador varia de 0 a 1 e utiliza \textit{embeddings} aliados à similaridade de cosseno para quantificar o grau de alinhamento de significado e conceitos entre os dois textos.
+\end{itemize}
+
+Adicionalmente, a arquitetura permite a utilização de métricas de avaliação baseadas em LLMs, tais como a métrica de exatidão factual da resposta (\texttt{answer\_correctness}) e a métrica de fidelidade ao contexto (\texttt{faithfulness}). O uso destas métricas, no entanto, exige o emprego de LLMs de grande escala, uma vez que modelos de menor porte apresentam propensão a falhas na estruturação das respostas, gerando erros de formatação de saída (\textit{LLM Output Format Errors}).
+
+Diante destas limitações técnicas, para as avaliações conduzidas neste \textit{benchmark}, adotaram-se exclusivamente as métricas tradicionais de PLN como referência. Esta opção metodológica fundamenta-se no fato de que os métodos supracitados não são propensos a falhas de formatação ou alucinações em etapas de avaliação, não geram custos operacionais de API e apresentam um tempo de execução computacional consideravelmente mais rápido para experimentação em larga escala.
+
+
+\section{Discussão} 
+\label{sec:3-limitacoes}
+
+A infraestrutura de dados proposta fornece um \textit{corpus} extenso e unificado que estende os formatos padronizados existentes. Esta expansão metodológica materializa-se na adição de dois subconjuntos estratégicos: as correspondências exatas entre consultas e respostas (\texttt{answers}) e os registros intermediários da etapa de busca (\texttt{retrieved\_docs}). Ao adotar esta estrutura, o \textit{benchmark} preserva a total compatibilidade com o padrão MTEB, permitindo o uso de bibliotecas de avaliação consagradas para medir o sistema em duas frentes complementares: a biblioteca oficial do MTEB para o componente de IR e o \textit{framework} RAGAS para o componente de Geração de Respostas.
+
+Os artefatos de dados construídos e o protocolo experimental  consolidado fornecem uma ferramenta abrangente e reprodutível. Constituem, assim, a base metodológica e empírica sobre a qual se fundamentarão os ensaios de recuperação e de geração discutidos nos capítulos subsequentes. 
+
+As limitações metodológicas do \textit{benchmark} proposto categorizam-se de acordo com as dimensões clássicas de validade (interna, externa e de construção), destacando-se os seguintes fatores, que devem ser considerados na interpretação dos resultados:
+
+\begin{itemize}
+    \item \textbf{Efeito de memorização por sobreposição (Telco-DPR-RAG):} No que tange à validade interna, a presença de 98,8\% das passagens de teste no conjunto de treino do domínio Telco-DPR-RAG pode inflacionar o desempenho de modelos densos após o FT. Este comportamento reflete um potencial efeito de memorização de passagens exatas, não traduzindo necessariamente a capacidade de generalização do modelo para novos contextos.
+    
+    \item \textbf{Amostragem de domínios:} Em relação à validade externa, a seleção de quatro conjuntos de dados não esgota a diversidade e a complexidade de todos os cenários industriais ou científicos. Por conseguinte, a generalização irrestrita dos achados para outros campos do conhecimento permanece uma hipótese empírica.
+    
+    \item \textbf{Alteração do protocolo original (BioASQ-RAG-Resplit):} No que diz respeito à validade de construção, a reordenação das partições do BioASQ-RAG (\textit{resplit}) afasta-se da distribuição original da competição 13B do BioASQ. Trata-se de uma modificação metodológica deliberada para garantir a estabilidade estatística das comparações neste estudo, mas que inviabiliza a comparação direta dos resultados obtidos com as submissões oficiais do evento original.
+\end{itemize}
+
+Como perspectiva para trabalhos futuros, planeja-se a expansão contínua deste \textit{benchmark} por meio da adaptação e da incorporação de novos domínios diversificados, ampliando ainda mais a sua representatividade e capacidade de generalização.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Síntese}
+\label{sec:3-conclusoes}
+
+Este capítulo apresentou a formalização de um \textit{benchmark} unificado, projetado especificamente para a avaliação integral (E2E) de arquiteturas RAG. Focado em domínios variados e especializados, o conjunto de dados diferencia-se por disponibilizar três partições distintas (\textit{train}, \textit{dev} e \textit{test}), superando a limitação de \textit{benchmarks} tradicionais que se restringem apenas a conjuntos de teste. Esta estruturação viabiliza a utilização do \textit{dataset} não só para validação, mas também para o FT contínuo de modelos.
+
