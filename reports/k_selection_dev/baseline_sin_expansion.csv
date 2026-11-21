@@ -1,0 +1,5 @@
+dataset,label,ndcg10_dev,ndcg10_test,ndcg10_tesis,diff_test
+bioasq-resplit,BioASQ-RAG,78.54,78.47,78.47,0.0
+narrativeqa,NarrativeQA-RAG,76.12,74.64,74.37,0.27
+qasper,Qasper-RAG,53.71,56.84,56.84,0.0
+telco-dpr,Telco-DPR-RAG,48.2,52.94,52.93,0.01

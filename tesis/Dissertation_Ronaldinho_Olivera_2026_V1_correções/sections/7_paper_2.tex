@@ -109,6 +109,8 @@ Nesse formato, \texttt{\{query\}} representa a consulta original e
 
 A instrução solicita que a resposta seja elaborada com base nos documentos recuperados, mas permite complementar o conteúdo com conhecimento paramétrico quando as evidências forem insuficientes. Por essa razão, o método reduz a dependência exclusiva do conhecimento interno do modelo, mas não garante que a expansão esteja integralmente fundamentada nem elimina a possibilidade de alucinação.
 
+A escolha de uma resposta como formato de expansão baseia-se no estudo original do RFG~\cite{kdir25}, que comparou duas formas de expansão fundamentada: um documento gerado, que imita a estrutura de uma passagem relevante, e uma resposta gerada para a consulta. Na análise de custo desse estudo, realizada com o recuperador BGE-large, a resposta gerada obteve nDCG@10 de 44,9 no FiQA-2018 e de 40,1 no NFCorpus, frente a 44,5 e 39,9 do documento gerado, utilizando menos da metade dos \textit{tokens} de saída. Por oferecer desempenho equivalente com menor custo de geração, apenas a resposta gerada foi mantida neste capítulo.
+
 Foram avaliadas duas formas de construir a consulta da segunda etapa. Na configuração padrão, utiliza-se apenas o texto gerado:
 
 \begin{equation}
@@ -174,26 +176,26 @@ Os experimentos do RFG encerram-se após a avaliação da segunda recuperação.
 
 A primeira experimentação analisou a influência do número de documentos fornecidos ao gerador. Para isolar esse efeito, foram utilizadas as versões base do Qwen3-Embedding-4B e do Qwen3-8B. Em todas as configurações, a consulta original foi concatenada à expansão gerada antes da segunda recuperação.
 
-A Figura~\ref{fig:rfg_k} apresenta a variação do nDCG@10 em relação à recuperação convencional para cada valor de $k$. A representação gráfica permite observar a evolução do desempenho à medida que mais documentos são fornecidos ao gerador. A tabela completa, contendo os valores exatos de nDCG@10 e suas respectivas variações, encontra-se no Apêndice~\ref{ap:rfg}.
+A Figura~\ref{fig:rfg_k} apresenta, na partição de validação, a variação do nDCG@10 em relação à recuperação convencional para cada valor de $k$. Essa partição foi utilizada para selecionar $k$, de modo que a escolha não dependesse do conjunto de teste. A representação gráfica permite observar a evolução do desempenho à medida que mais documentos são fornecidos ao gerador. A tabela completa com os valores de nDCG@10 no conjunto de teste e suas respectivas variações encontra-se no Apêndice~\ref{ap:rfg}.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.8\textwidth]{images/rfg_k_delta_ndcg10_100.pdf}
-    \caption{Variação do nDCG@10 em relação à recuperação convencional em função do número de documentos utilizados na expansão. Cada linha representa um conjunto de dados, enquanto a linha preta representa a média macro entre os conjuntos com resultados completos.}
+    \includegraphics[width=0.8\textwidth]{images/rfg_k_delta_ndcg10_dev.pdf}
+    \caption{Variação do nDCG@10 na partição de validação em relação à recuperação convencional, em função do número de documentos utilizados na expansão. Cada linha representa um conjunto de dados, a linha preta representa a média macro e o ponto destacado indica o valor escolhido ($k=7$).}
     \label{fig:rfg_k}
 \end{figure}
 
 
 
-O uso de apenas um documento reduziu o desempenho nos quatro conjuntos de dados, resultando em uma variação média de $-3,84$ no nDCG@10. Esse resultado indica que uma única evidência recuperada pode ser insuficiente para produzir uma expansão representativa da necessidade de informação, sobretudo quando o primeiro documento não contempla todos os aspectos da consulta.
+Na partição de validação, o uso de apenas um documento reduziu o desempenho nos quatro conjuntos de dados, resultando em uma variação média de $-3,24$ no nDCG@10. Esse resultado indica que uma única evidência recuperada pode ser insuficiente para produzir uma expansão representativa da necessidade de informação, sobretudo quando o primeiro documento não contempla todos os aspectos da consulta.
 
-Os ganhos começaram a aparecer a partir de $k=3$ e aumentaram com a inclusão de mais documentos. Considerando a média macro entre os quatro conjuntos, $k=7$ apresentou o melhor desempenho geral, com nDCG@10 médio de 68,89 e ganho médio de 3,23 em relação à recuperação convencional. O segundo melhor resultado foi obtido com $k=5$, que alcançou média de 68,49 e ganho médio de 2,83. Assim, $k=7$ mostrou-se o melhor compromisso geral entre os domínios, seguido por $k=5$.
+Os ganhos começaram a aparecer a partir de $k=3$ e aumentaram com a inclusão de mais documentos. Para que a escolha de $k$ não dependesse do conjunto de teste, o valor foi selecionado na partição de validação. Nessa partição, a média macro do nDCG@10 foi de 66,55 com $k=5$, 67,75 com $k=7$ e 68,13 com $k=10$, frente a 64,14 da recuperação sem expansão. Passar de $k=5$ para $k=7$ acrescentou 1,20 à média, enquanto passar de $k=7$ para $k=10$ acrescentou apenas 0,38 e exigiu três documentos adicionais no \textit{prompt}. Por oferecer equilíbrio entre bons resultados e menor quantidade de documentos necessários, $k=7$ foi adotado nas análises seguintes. No conjunto de teste, essa configuração alcançou nDCG@10 médio de 68,89, com ganho de 3,23 em relação à recuperação convencional, enquanto $k=5$ obteve 68,49 e $k=10$, 69,41.
 
-Individualmente, o melhor resultado do BioASQ-RAG foi obtido com $k=5$, enquanto NarrativeQA-RAG e Telco-DPR-RAG apresentaram seus melhores desempenhos com $k=7$. No Qasper-RAG, o desempenho continuou aumentando até $k=10$. Entretanto, como o experimento correspondente a $k=10$ não foi concluído no NarrativeQA-RAG, sua média foi calculada somente sobre três conjuntos e não é diretamente comparável às demais configurações.
+No conjunto de teste, o melhor resultado do BioASQ-RAG foi obtido com $k=5$, e o do Telco-DPR-RAG, com $k=7$. No NarrativeQA-RAG e no Qasper-RAG, o desempenho continuou aumentando até $k=10$, alcançando 80,38 e 63,94, respectivamente.
 
 \subsection{Comparação com HyDE e Query2Doc}
 
-A segunda análise comparou o RFG com a recuperação convencional, o HyDE e o Query2Doc. Para assegurar uma comparação controlada, todos os métodos utilizaram as versões base do recuperador e do gerador. No caso do RFG, foi selecionado o melhor valor de $k$ observado em cada conjunto na experimentação anterior.
+A segunda análise comparou o RFG com a recuperação convencional, o HyDE e o Query2Doc. Para assegurar uma comparação controlada, todos os métodos utilizaram as versões base do recuperador e do gerador. No caso do RFG, foi utilizado $k=7$ em todos os conjuntos, conforme a seleção realizada na partição de validação e discutida na seção anterior.
 
 \begin{table}[htbp]
 \caption{Comparação entre os métodos de expansão de consultas, utilizando $k=7$ no RFG (métricas multiplicadas por 100). Os valores entre parênteses representam a variação absoluta do nDCG@10 em relação à recuperação convencional.}
@@ -371,7 +373,7 @@ A exceção foi o BioASQ-RAG. Nesse conjunto, a melhor configuração RFG com re
 \label{sec:rfg_discussao}
 Os resultados mostram que o RFG melhora a recuperação convencional quando utiliza modelos base. Com $k=7$, foram obtidos ganhos nos quatro conjuntos, principalmente no Qasper-RAG e no NarrativeQA-RAG. O BioASQ-RAG  apresentou uma melhoria pequena, indicando que o benefício da expansão depende do domínio.
 
-A quantidade de documentos fornecidos ao gerador influenciou diretamente o desempenho. O uso de apenas um documento degradou todos os resultados, enquanto $k=7$ apresentou a melhor média, seguido por $k=5$. Entretanto, o melhor valor variou entre os conjuntos, não existindo um $k$ universalmente ótimo.
+A quantidade de documentos fornecidos ao gerador influenciou diretamente o desempenho. O uso de apenas um documento degradou todos os resultados. Na partição de validação, $k=10$ apresentou a maior média, mas superou $k=7$ por apenas 0,38, de modo que $k=7$ ofereceu o melhor equilíbrio entre desempenho e quantidade de documentos. Entretanto, o melhor valor variou entre os conjuntos, não existindo um $k$ universalmente ótimo.
 
 O RFG superou o Query2Doc nos quatro conjuntos e o HyDE em três. Isso indica que condicionar a expansão com documentos do próprio corpus é geralmente mais eficaz do que gerar passagens apenas com o conhecimento paramétrico do modelo. Contudo, esse condicionamento não garante factualidade, pois o gerador ainda pode complementar as evidências com conhecimento próprio.
 
@@ -381,7 +383,7 @@ O ajuste fino do recuperador foi mais eficaz do que o RFG com modelos base. Entr
 
 Por outro lado, o gerador CA-FT não produziu melhorias consistentes e foi inferior ao gerador base em várias configurações. Isso sugere que um modelo ajustado para responder a perguntas não está necessariamente preparado para gerar expansões adequadas à recuperação densa.
 
-Como limitações, não foram realizados testes de significância, o resultado de $k=10$ no NarrativeQA-RAG está ausente e o valor de $k$ foi analisado no conjunto de teste. Além disso, os experimentos avaliam somente a recuperação, não sendo possível afirmar que os ganhos de nDCG@10 melhoram diretamente as respostas finais do RAG.
+Como limitações, não foram realizados testes de significância, e o valor de $k$ foi selecionado na partição de validação a partir de uma única execução por configuração. Além disso, os experimentos avaliam somente a recuperação, não sendo possível afirmar que os ganhos de nDCG@10 melhoram diretamente as respostas finais do RAG.
 
 
 % \section{Conclusões}

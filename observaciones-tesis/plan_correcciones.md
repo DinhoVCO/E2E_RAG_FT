@@ -92,43 +92,45 @@ Estado: **completada (2026-11-21)**.
 
 ## Etapa 3 — Justificaciones metodológicas (texto, leyendas y notas)
 
+Estado: **completada (2026-11-21)**.
+
 Cada punto es una frase o un párrafo corto en el lugar donde se describe la decisión.
 
 ### Benchmark (cap. 3, `5_E2E-RAGBench.tex`)
 
-- [ ] **3.1 [T] Procedencia de las anotaciones (Obs. 1.8).** En "Pipeline de Construção" (~línea 72), declarar que los juicios de relevancia vienen de los datasets originales, que no se generaron datos nuevos y que se priorizaron anotaciones humanas.
-- [ ] **3.2 [T][D] Motivo real del resplit de BioASQ (Obs. 2.4).** Corregir el ítem de la línea 122 para incluir la evidencia preliminar: nDCG ≈ 0,98 en el test golden original frente a valores menores en otra partición. **Requiere verificar** esa cifra en los logs o resultados preliminares. Reforzar el ítem de la línea 280 sobre la pérdida de comparabilidad.
+- [x] **3.1 [T] Procedencia de las anotaciones (Obs. 1.8).** En "Pipeline de Construção" (~línea 72), declarar que los juicios de relevancia vienen de los datasets originales, que no se generaron datos nuevos y que se priorizaron anotaciones humanas.
+- [x] **3.2 [T][D] Motivo real del resplit de BioASQ (Obs. 2.4).** Corregir el ítem de la línea 122 para incluir la evidencia preliminar: nDCG ≈ 0,98 en el test golden original frente a valores menores en otra partición. **Requiere verificar** esa cifra en los logs o resultados preliminares. Reforzar el ítem de la línea 280 sobre la pérdida de comparabilidad.
 
 ### Capítulo 4 (`6_paper_1.tex`)
 
-- [ ] **3.3 [T] Criterios de selección de Qwen (Obs. 1.9 y 2.8).** Párrafo corto en "Método de Solução" (~línea 120). Criterios: posición en MTEB, familia con variantes de embedding y generación, licencia abierta, compatibilidad con LoRA y costo en una H100. Aclarar que 4B es el recuperador y 8B el generador.
-- [ ] **3.4 [T] Motivación del 70 % y de contextos ruidosos/ausentes (Obs. 1.11 y 2.9).** Tras la línea 258. Explicar que simula recuperación real con contextos relevantes, ruidosos y ausentes. Citar el trabajo de in-context embeddings que inspiró la decisión.
-- [ ] **3.5 [T][D] Proporciones efectivas (Obs. 1.12).** Reportar la proporción resultante sin contexto, con relevante y solo ruido por dataset. Ya existe `context_distribution_train.pdf`. Verificar si está incluida y, si no, añadir una frase con los valores.
-- [ ] **3.6 [T] Top-10 recuperado vs. top-5 al generador (Obs. 2.5).** En la línea 415 y en la leyenda de la Figura 4.1. Explicar que top-10 se usa para métricas de IR y top-5 limita longitud de contexto y tiempo de generación.
-- [ ] **3.7 [T] Tamaño de lote (Obs. 2.7).** Junto a la tabla de hiperparámetros (~línea 202). Explicar la limitación de memoria en H100 y referenciar el estudio de batch del artículo SBBD.
+- [x] **3.3 [T] Criterios de selección de Qwen (Obs. 1.9 y 2.8).** Párrafo corto en "Método de Solução" (~línea 120). Criterios: posición en MTEB, familia con variantes de embedding y generación, licencia abierta, compatibilidad con LoRA y costo en una H100. Aclarar que 4B es el recuperador y 8B el generador.
+- [x] **3.4 [T] Motivación del 70 % y de contextos ruidosos/ausentes (Obs. 1.11 y 2.9).** Tras la línea 258. Explicar que simula recuperación real con contextos relevantes, ruidosos y ausentes. Citar el trabajo de in-context embeddings que inspiró la decisión.
+- [x] **3.5 [T][D] Proporciones efectivas (Obs. 1.12).** Reportar la proporción resultante sin contexto, con relevante y solo ruido por dataset. Ya existe `context_distribution_train.pdf`. Verificar si está incluida y, si no, añadir una frase con los valores.
+- [x] **3.6 [T] Top-10 recuperado vs. top-5 al generador (Obs. 2.5).** En la línea 415 y en la leyenda de la Figura 4.1. Explicar que top-10 se usa para métricas de IR y top-5 limita longitud de contexto y tiempo de generación.
+- [x] **3.7 [T] Tamaño de lote (Obs. 2.7).** Junto a la tabla de hiperparámetros (~línea 202). Explicar la limitación de memoria en H100 y referenciar el estudio de batch del artículo SBBD.
 
 ### Capítulo 5 (`7_paper_2.tex`)
 
-- [ ] **3.8 [T] Por qué respuesta hipotética (Obs. 2.3).** Párrafo corto en el método (~línea 34). Resumir los resultados del estudio previo: reescritura fue inferior y respuesta hipotética igualó al pseudodocumento con menos tokens. Mencionar el resultado negativo explícitamente.
-**Decisión del autor (2026-11-21):** las tablas del cap. 5 se mantienen con k=7. Se explica que, con los datos completos, k=10 tiene el mejor promedio macro, y que k=7 se conserva como compromiso. Los micropasos 3.8b a 3.9d aplican esa decisión con datos de E1 y E2 (`reports/k_selection_dev/`).
+- [x] **3.8 [T] Por qué respuesta hipotética (Obs. 2.3).** Párrafo corto en el método (~línea 34). Resumir los resultados del estudio previo: reescritura fue inferior y respuesta hipotética igualó al pseudodocumento con menos tokens. Mencionar el resultado negativo explícitamente.
+**Decisión del autor (2026-11-21, revisada):** k se elige en la partición de validación. En validación, k=10 tiene el mayor promedio macro (68,13), pero supera a k=7 (67,75) por solo 0,38 con tres documentos más. Se adopta k=7 por equilibrio entre resultados y número de documentos, y las tablas del cap. 5 se mantienen con k=7. La línea base sin expansión en validación (macro 64,14) se recalculó desde `datasets/retrieved_inmemory/*/vllm-offline-b128*/dev/`.
 
-- [ ] **3.8b [T] Inconsistencia en la elección de k (Obs. 1.4).** `7_paper_2.tex:196` dice que se usó el mejor k de cada conjunto, pero la tabla `tab:rfg_baselines` usa k=7 en todos. Cambiar a: "foi utilizado $k=7$ em todos os conjuntos, conforme o critério de compromisso discutido na Seção anterior".
-- [ ] **3.9 [T] Reescribir el análisis de k con k=10 completo (Obs. 2.11 y 1.4).** En `7_paper_2.tex:190–192`:
+- [x] **3.8b [T] Inconsistencia en la elección de k (Obs. 1.4).** `7_paper_2.tex:196` dice que se usó el mejor k de cada conjunto, pero la tabla `tab:rfg_baselines` usa k=7 en todos. Cambiar a: "foi utilizado $k=7$ em todos os conjuntos, conforme o critério de compromisso discutido na Seção anterior".
+- [x] **3.9 [T] Reescribir el análisis de k con k=10 completo (Obs. 2.11 y 1.4).** En `7_paper_2.tex:190–192`:
   - Promedio macro en test: k=10 obtiene 69,41 (+3,76), k=7 68,89 (+3,23) y k=5 68,49 (+2,83).
   - NarrativeQA-RAG pasa a tener su mejor resultado con k=10 (80,38), no con k=7.
   - Justificación de k=7: solo k=5 y k=7 superan la recuperación sin expansión en los cuatro conjuntos. Con k=10, BioASQ-RAG queda en 78,36 frente a 78,47. Entre esos dos, k=7 tiene el mayor promedio y usa menos contexto que k=10.
   - Eliminar la frase que dice que el promedio de k=10 no es comparable.
-- [ ] **3.9b [T] Completar el apéndice C (Obs. 2.11).** En `appendices/2_C.tex:34`, reemplazar la fila con guiones por:
+- [x] **3.9b [T] Completar el apéndice C (Obs. 2.11).** En `appendices/2_C.tex:34`, reemplazar la fila con guiones por:
   `& $k=10$  & \cellcolor{resultgain}80,38 (+6,02) & \cellcolor{resultgain}79,38 (+8,20) & \cellcolor{resultloss}83,53 (-0,72) \\`
-- [ ] **3.9c [D] Regenerar la Figura `fig:rfg_k`.** En `scripts/evaluation/mteb/plot_rfg_k_concat.py`, el promedio macro de k=10 está fijo como `np.nan` y el marcador apunta a k=7. Completar NarrativeQA k=10, recalcular el macro (+3,76) y mantener el marcador en k=7 como valor elegido. Reemplazar `images/rfg_k_delta_ndcg10_100.pdf`.
-- [ ] **3.9d [T] Actualizar la limitación de `7_paper_2.tex:384` (Obs. 1.4 y 2.11).** Quitar "o resultado de $k=10$ no NarrativeQA-RAG está ausente". Reemplazar "o valor de $k$ foi analisado no conjunto de teste" por el resultado de validación: en dev el mejor k macro también es 10, y elegir k en test en lugar de dev cambia el nDCG@10 en 0,12 a 0,23 puntos en promedio.
-- [ ] **3.12b [T] Selección de k en validación del cap. 6 (Obs. 1.4).** Una frase en `8_paper_3.tex:384`: en la partición de validación, el mejor k macro también es k=5. La elección no depende de haber mirado el test.
+- [x] **3.9c [D] Regenerar la Figura `fig:rfg_k`.** En `scripts/evaluation/mteb/plot_rfg_k_concat.py`, el promedio macro de k=10 está fijo como `np.nan` y el marcador apunta a k=7. Completar NarrativeQA k=10, recalcular el macro (+3,76) y mantener el marcador en k=7 como valor elegido. Reemplazar `images/rfg_k_delta_ndcg10_100.pdf`.
+- [x] **3.9d [T] Actualizar la limitación de `7_paper_2.tex:384` (Obs. 1.4 y 2.11).** Quitar "o resultado de $k=10$ no NarrativeQA-RAG está ausente". Reemplazar "o valor de $k$ foi analisado no conjunto de teste" por el resultado de validación: en dev el mejor k macro también es 10, y elegir k en test en lugar de dev cambia el nDCG@10 en 0,12 a 0,23 puntos en promedio.
+- [x] **3.12b [T] Selección de k en validación del cap. 6 (Obs. 1.4).** Una frase en `8_paper_3.tex:384`: en la partición de validación, el mejor k macro también es k=5. La elección no depende de haber mirado el test.
 
 ### Capítulo 6 (`8_paper_3.tex`)
 
-- [ ] **3.10 [T] Intervalo de 0 a 5 documentos (Obs. 2.9).** En la línea 146. Justificar que un único adaptador debe operar en ambos estágios y que cinco coincide con el top-5 del generador.
-- [ ] **3.11 [T] Lote 32 en el entrenamiento con contexto (Obs. 2.7).** Junto a la tabla de la línea 116. Indicar el OOM con lotes mayores por la longitud de las anclas contextualizadas.
-- [ ] **3.12 [T] Arquitecturas evaluadas por contribución (Obs. 1.10).** Una frase en la Discusión. Cap. 4 y 5 usaron BGE, Phi-2, Contriever, DPR y GTE en los artículos previos. Cap. 6 solo usa Qwen3-Embedding-4B.
+- [x] **3.10 [T] Intervalo de 0 a 5 documentos (Obs. 2.9).** En la línea 146. Justificar que un único adaptador debe operar en ambos estágios y que cinco coincide con el top-5 del generador.
+- [x] **3.11 [T] Lote 32 en el entrenamiento con contexto (Obs. 2.7).** Junto a la tabla de la línea 116. Indicar el OOM con lotes mayores por la longitud de las anclas contextualizadas.
+- [x] **3.12 [T] Arquitecturas evaluadas por contribución (Obs. 1.10).** Una frase en la Discusión. Cap. 4 y 5 usaron BGE, Phi-2, Contriever, DPR y GTE en los artículos previos. Cap. 6 solo usa Qwen3-Embedding-4B.
 
 ---
 

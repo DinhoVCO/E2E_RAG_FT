@@ -101,7 +101,7 @@ Limite de \textit{checkpoints} & 3 \\ \bottomrule
 \end{tabular}
 \end{table}
 
-A Tabela~\ref{tab:config-ft-ctx-embedding-datasets} apresenta as configurações que variaram entre os conjuntos de dados. O lote indicado corresponde ao número de exemplos por dispositivo.
+A Tabela~\ref{tab:config-ft-ctx-embedding-datasets} apresenta as configurações que variaram entre os conjuntos de dados. O lote indicado corresponde ao número de exemplos por dispositivo. O minilote interno de oito exemplos da perda com \textit{cache} limita apenas a quantidade de textos codificados simultaneamente, e não o número de negativos considerados pela perda. O treinamento principal utilizou duas GPUs H100 de 80\,GB, e lotes maiores do que 32 exemplos por dispositivo não couberam na memória disponível, devido ao comprimento das âncoras contextualizadas. Assim como no Capítulo~\ref{cap:ajuste}, os hiperparâmetros, incluindo o tamanho do lote, não foram otimizados, pois o objetivo deste capítulo é demonstrar a metodologia de treinamento com contexto, e não identificar a configuração ótima para cada domínio.
 
 Para acompanhar o treinamento e selecionar o melhor \textit{checkpoint}, utilizou-se o avaliador de recuperação de informação disponibilizado pela biblioteca \textit{Sentence Transformers}, denominado \texttt{InformationRetrievalEvaluator}. Esse componente recebe as consultas, o \textit{corpus} e os julgamentos de relevância da divisão de validação. A cada intervalo de avaliação, o avaliador gera os \textit{embeddings} com o estado corrente do modelo, ordena os documentos pela similaridade cosseno e calcula as métricas de recuperação. Ao final do treinamento, seleciona-se o \textit{checkpoint} que obteve o maior nDCG@10 na validação. Assim, a escolha do modelo é determinada diretamente pela sua capacidade de recuperar e ordenar documentos relevantes, em vez de depender apenas do valor da perda contrastiva.
 
@@ -124,7 +124,7 @@ Telco-DPR-RAG & 32 & 20 & 5 & 5 \\ \bottomrule
 \end{tabular}
 \end{table}
 
-Além das configurações principais, foi treinada uma variante de contexto longo para o BioASQ-RAG. Essa variante utilizou lote 128, dez épocas, avaliação e salvamento a cada 50 passos, limite de 2.048 \textit{tokens} por documento e passagem positiva e janela de 14.336 \textit{tokens}.
+Além das configurações principais, foi treinada uma variante de contexto longo para o BioASQ-RAG. Essa variante utilizou quatro GPUs, lote 128, dez épocas, avaliação e salvamento a cada 50 passos, limite de 2.048 \textit{tokens} por documento e passagem positiva e janela de 14.336 \textit{tokens}.
 
 Cada exemplo de treinamento é um par $(a_i,d_i^{+})$, no qual $a_i$ é uma âncora formada pela consulta, opcionalmente acrescida de contexto, e $d_i^{+}$ é um documento relevante segundo os julgamentos de relevância do conjunto de dados. Para consultas associadas a mais de um documento relevante, é criado um par para cada documento positivo. A âncora segue o formato:
 
@@ -144,6 +144,8 @@ doc k:
 
 
 Para que um único adaptador opere nos dois estágios, o número de documentos de contexto é amostrado uniformemente entre zero e cinco para cada consulta. Consequentemente, parte dos exemplos contém apenas instrução e consulta, preservando a capacidade necessária à indexação e à busca inicial. Quando o exemplo possui contexto, são utilizados documentos previamente recuperados e ordenados pelo sistema de primeira etapa. Em $70\%$ desses casos, garante-se a presença de ao menos um documento relevante: caso nenhum dos documentos selecionados seja relevante, um deles é substituído, em posição aleatória, por um documento positivo. Nos demais casos, o contexto é mantido como recuperado, incluindo documentos potencialmente não relevantes. Essa mistura expõe o modelo tanto a evidências úteis quanto ao ruído que ocorre durante a inferência.
+
+Essa estratégia reproduz a construção de contextos adotada para o gerador no Capítulo~\ref{cap:ajuste} (Seção~\ref{sec:ajuste_gerador}). O sorteio entre zero e cinco documentos segue Li et al.~\cite{li2025making}, que variam a quantidade de exemplos no contexto durante o treinamento, incluindo nenhum, para preservar o desempenho sem contexto, e a garantia de evidência relevante em 70\% dos exemplos segue o princípio do RAFT~\cite{zhang2024raft}. O limite superior de cinco documentos coincide com a quantidade de documentos fornecida ao gerador no \textit{pipeline} RAG e é compatível com o comprimento máximo da âncora: com a consulta e cada documento limitados a 512 \textit{tokens}, a consulta e cinco documentos correspondem aos 3.072 \textit{tokens} definidos na Tabela~\ref{tab:config-ft-ctx-embedding}.
 
 \begin{figure}[htbp]
     \centering
@@ -210,10 +212,10 @@ Por fim, treinou-se uma variante específica para o BioASQ-RAG com documentos de
 \label{sec:ctx-emb-resultados}
 
 \subsection{Influência da quantidade de contexto}
-A Tabela~\ref{tab:ctx-emb-k} apresenta o nDCG@10 obtido ao variar a quantidade de documentos no segundo estágio. O melhor resultado macro foi alcançado com $k=5$, com 75,14 pontos, seguido de perto por $k=3$, com 75,11 pontos. O uso de dez documentos reduziu a média para 72,99 pontos, mostrando que a adição irrestrita de evidências pode introduzir ruído.
+A Tabela~\ref{tab:ctx-emb-k} apresenta o nDCG@10 obtido ao variar a quantidade de documentos no segundo estágio. Para que a escolha de $k$ não dependesse do conjunto de teste, o valor foi selecionado na partição de validação, na qual $k=5$ obteve a maior média macro, 74,54 pontos, seguido de $k=7$, com 74,27, e de $k=3$, com 73,88. O uso de dez documentos reduziu a média para 72,22 pontos, mostrando que a adição irrestrita de evidências pode introduzir ruído.
 
 \begin{table}[ht]
-\caption{Influência do número de documentos fornecidos ao segundo estágio (métricas multiplicadas por 100). Os valores entre parênteses representam a variação absoluta do nDCG@10 em relação ao modelo-base sem ajuste fino. A última coluna apresenta a média macro entre os conjuntos.}
+\caption{Influência do número de documentos fornecidos ao segundo estágio na partição de validação (métricas multiplicadas por 100). Os valores entre parênteses representam a variação absoluta do nDCG@10 em relação ao modelo-base sem ajuste fino. A última coluna apresenta a média macro entre os conjuntos.}
 \label{tab:ctx-emb-k}
 \centering
 \scriptsize
@@ -228,52 +230,52 @@ A Tabela~\ref{tab:ctx-emb-k} apresenta o nDCG@10 obtido ao variar a quantidade d
 \textbf{Média} \\ \midrule
 
 Baseline &
-\cellcolor{resultbaseline}78,47 &
-\cellcolor{resultbaseline}74,37 &
-\cellcolor{resultbaseline}56,84 &
-\cellcolor{resultbaseline}52,93 &
-\cellcolor{resultbaseline}65,65 \\
+\cellcolor{resultbaseline}78,54 &
+\cellcolor{resultbaseline}76,12 &
+\cellcolor{resultbaseline}53,71 &
+\cellcolor{resultbaseline}48,20 &
+\cellcolor{resultbaseline}64,14 \\
 
 $k=1$ &
-\cellcolor{resultgain}\textbf{81,84 (+3,37)} &
-\cellcolor{resultgain}81,81 (+7,44) &
-\cellcolor{resultgain}57,63 (+0,79) &
-\cellcolor{resultgain}70,75 (+17,82) &
-\cellcolor{resultgain}73,01 (+7,36) \\
+\cellcolor{resultgain}82,60 (+4,06) &
+\cellcolor{resultgain}81,43 (+5,31) &
+\cellcolor{resultgain}54,77 (+1,06) &
+\cellcolor{resultgain}67,57 (+19,37) &
+\cellcolor{resultgain}71,59 (+7,45) \\
 
 $k=3$ &
-\cellcolor{resultgain}\textbf{81,84 (+3,37)} &
-\cellcolor{resultgain}83,42 (+9,05) &
-\cellcolor{resultgain}61,99 (+5,15) &
-\cellcolor{resultgain}73,18 (+20,25) &
-\cellcolor{resultgain}75,11 (+9,46) \\
+\cellcolor{resultgain}\textbf{82,62 (+4,08)} &
+\cellcolor{resultgain}83,12 (+7,00) &
+\cellcolor{resultgain}59,76 (+6,05) &
+\cellcolor{resultgain}70,01 (+21,81) &
+\cellcolor{resultgain}73,88 (+9,73) \\
 
 $k=5$ &
-\cellcolor{resultgain}81,54 (+3,07) &
-\cellcolor{resultgain}\textbf{83,81 (+9,44)} &
-\cellcolor{resultgain}\textbf{62,03 (+5,19)} &
-\cellcolor{resultgain}73,19 (+20,26) &
-\cellcolor{resultgain}\textbf{75,14 (+9,49)} \\
+\cellcolor{resultgain}82,27 (+3,73) &
+\cellcolor{resultgain}84,17 (+8,05) &
+\cellcolor{resultgain}\textbf{60,25 (+6,54)} &
+\cellcolor{resultgain}\textbf{71,48 (+23,28)} &
+\cellcolor{resultgain}\textbf{74,54 (+10,40)} \\
 
 $k=7$ &
-\cellcolor{resultgain}81,26 (+2,79) &
-\cellcolor{resultgain}83,75 (+9,38) &
-\cellcolor{resultgain}61,16 (+4,32) &
-\cellcolor{resultgain}\textbf{73,88 (+20,95)} &
-\cellcolor{resultgain}75,01 (+9,36) \\
+\cellcolor{resultgain}82,14 (+3,60) &
+\cellcolor{resultgain}\textbf{84,31 (+8,19)} &
+\cellcolor{resultgain}59,51 (+5,80) &
+\cellcolor{resultgain}71,13 (+22,93) &
+\cellcolor{resultgain}74,27 (+10,13) \\
 
 $k=10$ &
-\cellcolor{resultgain}80,54 (+2,07) &
-\cellcolor{resultgain}79,42 (+5,05) &
-\cellcolor{resultgain}59,35 (+2,51) &
-\cellcolor{resultgain}72,67 (+19,73) &
-\cellcolor{resultgain}72,99 (+7,34) \\ \bottomrule
+\cellcolor{resultgain}81,24 (+2,70) &
+\cellcolor{resultgain}80,27 (+4,15) &
+\cellcolor{resultgain}57,03 (+3,32) &
+\cellcolor{resultgain}70,36 (+22,16) &
+\cellcolor{resultgain}72,22 (+8,08) \\ \bottomrule
 
 \end{tabular}
 }
 \end{table}
 
-A escolha ótima variou entre os conjuntos. BioASQ-RAG obteve o mesmo nDCG@10 com $k=1$ e $k=3$; NarrativeQA-RAG e Qasper-RAG apresentaram seus melhores resultados contextuais com $k=5$; Telco-DPR-RAG atingiu o máximo com $k=7$. A degradação do NarrativeQA-RAG de 83,81 em $k=5$ para 79,42 em $k=10$ foi a principal responsável pela queda da média nessa configuração. Os resultados completos para as demais métricas de avaliação (MAP@10 e Recall@10) sob a variação do parâmetro $k$ estão detalhados no Apêndice~\ref{ap:ctx-emb}.
+A escolha ótima variou entre os conjuntos. Na validação, BioASQ-RAG obteve o melhor nDCG@10 com $k=3$, NarrativeQA-RAG com $k=7$, e Qasper-RAG e Telco-DPR-RAG com $k=5$. A degradação do NarrativeQA-RAG de 84,31 em $k=7$ para 80,27 em $k=10$ foi a principal responsável pela queda da média nessa configuração. Os resultados no conjunto de teste para nDCG@10, MAP@10 e Recall@10 sob a variação do parâmetro $k$ estão detalhados no Apêndice~\ref{ap:ctx-emb}.
 
 \subsection{Comparação com as abordagens de referência}
 
@@ -388,6 +390,8 @@ No QASPER-RAG, o adaptador sem contexto ainda superou todas as configurações d
 A variante de contexto longo do BioASQ-RAG alcançou sua melhor melhora em $k=3$, mas a diferença de 0,42 é pequena. Além disso, o experimento alterou simultaneamente o comprimento das sequências e o lote de treinamento, de 32 para 128. Portanto, o resultado não permite atribuir causalmente o ganho apenas aos 2.048 \textit{tokens}. A ausência de melhora ao ampliar somente a inferência reforça que mais texto não é automaticamente mais informação útil.
 
 Em relação ao RFG do Capítulo~5, o método proposto mantém a fundamentação em documentos recuperados, mas substitui a geração autorregressiva por uma única codificação contextual. A comparação favoreceu o modelo contextual, porém não isola apenas essa diferença: a configuração RFG utiliza modelos e um procedimento de expansão distintos. Além disso, este capítulo não mediu latência, memória ou consumo energético. A redução de custo permanece uma consequência arquitetural plausível, mas requer medição controlada ponta a ponta.
+
+Os experimentos deste capítulo utilizaram apenas o \texttt{Qwen3-Embedding-4B}. Assim, não é possível afirmar que os ganhos do treinamento com contexto se repetem em outras famílias de modelos de \textit{embeddings}. As contribuições anteriores desta pesquisa, entretanto, foram avaliadas com outras arquiteturas: o ajuste fino sequencial dos componentes~\cite{sbbd} utilizou o BGE como recuperador e o Phi-2 como gerador, e o RFG~\cite{kdir25} foi avaliado com os recuperadores DPR, Contriever, Contriever ajustado, GTE-large e BGE-large. Esses resultados fornecem evidência de que as estratégias de ajuste fino e de expansão não dependem de uma única família de modelos, mas a aplicação do modelo de \textit{embeddings} ciente de contexto a outras arquiteturas permanece como trabalho futuro.
 
 Finalmente, os resultados correspondem a uma execução por configuração, sem repetição com diferentes sementes ou testes de significância. Diferenças pequenas devem ser interpretadas descritivamente. A injeção de uma passagem relevante ocorre somente durante treino e validação; no teste, o segundo estágio depende integralmente da qualidade da recuperação inicial. As métricas também avaliam alinhamento para recuperação, e não ``alucinação'' vetorial de forma direta.
 
