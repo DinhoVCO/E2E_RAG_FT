@@ -140,12 +140,12 @@ Consolidar en `9_conclusions_and_future_work.tex` lo que hoy está disperso.
 
 ### Limitaciones (`:51`)
 
-- [ ] **4.1 [T]** Selección de K sobre el conjunto de prueba y su posible sesgo (Obs. 1.4). Referenciar la calibración de la Etapa 5 si se aprueba.
-- [ ] **4.2 [T]** Una sola ejecución por configuración, sin semillas múltiples (Obs. 1.5).
-- [ ] **4.3 [T]** Limitaciones de BLEU y ROUGE con respuestas cortas (Obs. 1.7). Ampliar la frase existente.
-- [ ] **4.4 [T]** Dependencia de la familia Qwen en el cap. 6 (Obs. 1.10).
-- [ ] **4.5 [T]** Proporciones de contexto no controladas (Obs. 1.12).
-- [ ] **4.6 [T]** Comparabilidad limitada del BioASQ resplit (Obs. 2.4).
+- [x] **4.1 [T]** Selección de K sobre el conjunto de prueba y su posible sesgo (Obs. 1.4). Referenciar la calibración de la Etapa 5 si se aprueba.
+- [x] **4.2 [T]** Una sola ejecución por configuración, sin semillas múltiples (Obs. 1.5).
+- [x] **4.3 [T]** Limitaciones de BLEU y ROUGE con respuestas cortas (Obs. 1.7). Ampliar la frase existente.
+- [x] **4.4 [T]** Dependencia de la familia Qwen en el cap. 6 (Obs. 1.10).
+- [x] **4.5 [T]** Proporciones de contexto no controladas (Obs. 1.12).
+- [x] **4.6 [T]** Comparabilidad limitada del BioASQ resplit (Obs. 2.4).
 
 ### Perspectivas futuras (`:63`)
 
