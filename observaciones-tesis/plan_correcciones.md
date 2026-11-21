@@ -81,10 +81,12 @@ Estado: **completada (2026-11-21)**. Prioridad alta. Cero cómputo. Usa cifras y
 
 ## Etapa 2 — Introducción: pregunta, hipótesis y alcance (solo texto)
 
-- [ ] **2.1 [T] Reformular la pregunta de investigación (Obs. 1.1).** En `3_introduction.tex:57`. Propuesta: "*Em que medida e sob quais condições* o ajuste fino orientado por contexto dos modelos recuperador e gerador aprimora…".
-- [ ] **2.2 [T] Aclarar ausencia de joint training (Obs. 1.3).** Una frase en "Objetivos e Abordagem de Solução" (~`3_introduction.tex:69`) y otra en el método del cap. 4 (`6_paper_1.tex:109`).
-- [ ] **2.3 [T] Separar motivación, resultados y trabajo futuro (Obs. 1.2).** Añadir un párrafo corto de "Escopo" al final de la formulación del problema. Dirá que alucinaciones, veracidad factual y costo motivan el trabajo, pero no se miden directamente.
-- [ ] **2.4 [T] Revisar el problema central (`3_introduction.tex:49`)** para que "mitigando alucinaciones" quede como objetivo y no como resultado comprobado.
+Estado: **completada (2026-11-21)**.
+
+- [x] **2.1 [T] Reformular la pregunta de investigación (Obs. 1.1).** En `3_introduction.tex:57`. Propuesta: "*Em que medida e sob quais condições* o ajuste fino orientado por contexto dos modelos recuperador e gerador aprimora…".
+- [x] **2.2 [T] Aclarar ausencia de joint training (Obs. 1.3).** Una frase en "Objetivos e Abordagem de Solução" (~`3_introduction.tex:69`) y otra en el método del cap. 4 (`6_paper_1.tex:109`).
+- [x] **2.3 [T] Separar motivación, resultados y trabajo futuro (Obs. 1.2).** Añadir un párrafo corto de "Escopo" al final de la formulación del problema. Dirá que alucinaciones, veracidad factual y costo motivan el trabajo, pero no se miden directamente.
+- [x] **2.4 [T] Revisar el problema central (`3_introduction.tex:49`)** para que "mitigando alucinaciones" quede como objetivo y no como resultado comprobado.
 
 ---
 

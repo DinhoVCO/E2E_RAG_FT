@@ -46,7 +46,7 @@ Por outro lado, as tentativas de aprimorar a busca por meio da expansão generat
 % Por outro lado, as tentativas de melhorar a recuperação por meio da expansão generativa de consultas introduzem o problema das alucinações e do alto custo de inferência, uma vez que requerem chamadas a LLMs externos para cada nova consulta do usuário~\cite{lei-etal-2024-corpus, lei-etal-2025-thinkqe, Vega2026RFG}. 
 
 
-Diante dessas limitações, o problema central desta pesquisa reside em adaptar efetivamente sistemas RAG a domínios especializados, mitigando o \textit{query drift} e as alucinações introduzidas pela expansão generativa, sem comprometer a precisão das etapas de recuperação e de geração de respostas.
+Diante dessas limitações, o problema central desta pesquisa reside em adaptar efetivamente sistemas RAG a domínios especializados, buscando mitigar o \textit{query drift} e as alucinações introduzidas pela expansão generativa, sem comprometer a precisão das etapas de recuperação e de geração de respostas.
 
 % O problema central desta pesquisa reside em adaptar efetivamente sistemas RAG a domínios especializados, mitigando o \textit{query drift} e os altos custos computacionais, sem sacrificar a precisão de recuperação e de geração. 
 
@@ -54,8 +54,10 @@ Diante dessas limitações, o problema central desta pesquisa reside em adaptar 
 Esta dissertação endereça a seguinte questão central de pesquisa:
 
 \begin{quote}
-\textbf{Questão de Pesquisa Geral:} \textit{Como o ajuste fino orientado por contexto dos modelos recuperador e gerador aprimora a qualidade da recuperação e da geração de respostas em sistemas RAG para domínios especializados?}
+\textbf{Questão de Pesquisa Geral:} \textit{Em que medida o ajuste fino orientado por contexto dos modelos recuperador e gerador aprimora a qualidade da recuperação e da geração de respostas em sistemas RAG para domínios especializados?}
 \end{quote}
+
+Quanto ao escopo, a ocorrência de alucinações, a veracidade factual das respostas e o custo computacional motivam esta pesquisa, mas não constituem objetos de medição direta. A avaliação concentra-se na qualidade da recuperação, medida por métricas de ranqueamento como o nDCG@10, e na qualidade das respostas geradas, medida por métricas de correspondência com as respostas de referência. A avaliação direta da fidelidade factual e do custo computacional é discutida como limitação e trabalho futuro no Capítulo~\ref{cap:conclusoes}.
 
 %\section{Hipótese Central}
 
@@ -66,10 +68,10 @@ Esta dissertação endereça a seguinte questão central de pesquisa:
 \label{sec:objetivos-abordagem-solucao}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-Em nossa abordagem, entendemos que a superação das limitações dos modelos de linguagem em domínios especializados não deve ser tratada como uma escolha mutuamente exclusiva (``\textit{RAG vs. Fine-Tuning}''). Propomos uma abordagem denominada \textit{Context-Aware FT} que considera o tratamento conjunto de ambos os métodos. Assumimos que a proposta de ajuste fino ciente de contexto, aplicada de forma integrada aos modelos recuperador e gerador, proporciona uma sinergia que maximiza a precisão da busca de informação e a veracidade factual da geração em domínios especializados, superando consistentemente o desempenho das abordagens tradicionais.
+Em nossa abordagem, entendemos que a superação das limitações dos modelos de linguagem em domínios especializados não deve ser tratada como uma escolha mutuamente exclusiva (``\textit{RAG vs. Fine-Tuning}''). Propomos uma abordagem denominada \textit{Context-Aware FT}, que combina RAG e ajuste fino em um mesmo sistema. Os modelos recuperador e gerador são ajustados de forma independente e depois são integrados e avaliados de ponta a ponta no \textit{pipeline} RAG. Essa combinação proporciona uma sinergia entre os componentes: o recuperador ajustado seleciona evidências mais relevantes, e o gerador aprende a fundamentar suas respostas nos documentos recuperados, inclusive quando o contexto contém passagens ruidosas ou não contém evidências relevantes. Com isso, a abordagem aprimora a precisão da busca de informação e a qualidade das respostas geradas em domínios especializados, em comparação com o uso de modelos de domínio geral.
 
 %goal
-Esta dissertação visa demonstrar que a proposta de \textit{Context-Aware FT}, que explora o refinamento integrado e ciente de contexto dos modelos recuperador e gerador, oferece uma solução que aprimora a qualidade da recuperação de informações e da geração de respostas em sistemas RAG para domínios especializados, em comparação com o emprego de modelos de domínio geral ou de técnicas de expansão de consultas puramente paramétricas.
+Esta dissertação visa demonstrar que a proposta de \textit{Context-Aware FT}, que explora o refinamento ciente de contexto dos modelos recuperador e gerador, ajustados de forma independente e integrados no \textit{pipeline} RAG, aprimora a qualidade da recuperação de informações e da geração de respostas em sistemas RAG para domínios especializados, em comparação com o emprego de modelos de domínio geral ou de técnicas de expansão de consultas puramente paramétricas.
 
 %específicos
 Para alcançar esse objetivo, são definidos os seguintes objetivos específicos:
