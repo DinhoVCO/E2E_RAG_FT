@@ -63,17 +63,17 @@ Estado: **completada (2026-11-17)**.
 
 ## Etapa 1 — Resumo, Abstract y afirmaciones generales (solo texto)
 
-Prioridad alta. Cero cómputo. Usa cifras ya reportadas en los capítulos.
+Estado: **completada (2026-11-21)**. Prioridad alta. Cero cómputo. Usa cifras ya reportadas en los capítulos.
 
-- [ ] **1.1 [T] Delimitar la afirmación SOTA (Obs. 1.6).** En `2_abstract.tex:3` y `:10`, reemplazar "solução de estado da arte" por una afirmación acotada. Con nDCG@10 y bajo las mismas condiciones, el RFG supera a Query2Doc en los cuatro conjuntos y a HyDE en tres. En Telco-DPR-RAG, HyDE obtiene 55,57 y RFG 55,30 (`7_paper_2.tex:242`).
-- [ ] **1.2 [T] Retirar afirmaciones no medidas (Obs. 1.2).** Cambiar "economicamente viável" y "escalável" por "eficiente em parâmetros", respaldado por el 0,15 % y 0,53 % de parámetros entrenables (`6_paper_1.tex:733`). Reformular alucinaciones como motivación, no como resultado.
-- [ ] **1.3 [T] Añadir 2–3 cifras representativas (Obs. 2.1).** Candidatas ya medidas:
+- [x] **1.1 [T] Delimitar la afirmación SOTA (Obs. 1.6).** En `2_abstract.tex:3` y `:10`, reemplazar "solução de estado da arte" por una afirmación acotada. Con nDCG@10 y bajo las mismas condiciones, el RFG supera a Query2Doc en los cuatro conjuntos y a HyDE en tres. En Telco-DPR-RAG, HyDE obtiene 55,57 y RFG 55,30 (`7_paper_2.tex:242`).
+- [x] **1.2 [T] Retirar afirmaciones no medidas (Obs. 1.2).** Cambiar "economicamente viável" y "escalável" por "eficiente em parâmetros", respaldado por el 0,15 % y 0,53 % de parámetros entrenables (`6_paper_1.tex:733`). Reformular alucinaciones como motivación, no como resultado.
+- [x] **1.3 [T] Añadir 2–3 cifras representativas (Obs. 2.1).** Candidatas ya medidas:
   - Recuperador ajustado: +4,17 a +15,74 nDCG@10 según el dominio (`6_paper_1.tex:470`).
   - Pipeline Dense-FT + CA-FT: +0,14 a +0,46 ROUGE-F frente al pipeline sin ajuste (`6_paper_1.tex:728`).
   - Embeddings cientes de contexto: +9,49 nDCG@10 macro frente al modelo base (`8_paper_3.tex:338`).
-- [ ] **1.4 [T] Destacar E2E-RAGBench (Obs. 2.2).** Añadir una o dos frases con propósito, cuatro dominios y disponibilidad pública en Hugging Face.
-- [ ] **1.5 [T] Aclarar entrenamiento independiente en el resumen (Obs. 1.3).** Cambiar "otimização E2E" por "avaliação E2E de componentes ajustados de forma independente".
-- [ ] **1.6 [T] Barrido de consistencia.** Buscar "SOTA", "estado da arte", "economicamente", "alucinaç" en Introducción y Conclusión y alinear con 1.1 y 1.2.
+- [x] **1.4 [T] Destacar E2E-RAGBench (Obs. 2.2).** Añadir una o dos frases con propósito, cuatro dominios y disponibilidad pública en Hugging Face.
+- [x] **1.5 [T] Aclarar entrenamiento independiente en el resumen (Obs. 1.3).** Cambiar "otimização E2E" por "avaliação E2E de componentes ajustados de forma independente".
+- [x] **1.6 [T] Barrido de consistencia.** Buscar "SOTA", "estado da arte", "economicamente", "alucinaç" en Introducción y Conclusión y alinear con 1.1 y 1.2.
 
 **Salida:** Resumo y Abstract reescritos, con cambios mínimos en el resto.
 
