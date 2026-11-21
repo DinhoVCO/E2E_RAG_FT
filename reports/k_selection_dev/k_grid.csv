@@ -1,0 +1,41 @@
+metodo,dataset,k,ndcg10_dev,ndcg10_test
+RFG,bioasq-resplit,1,77.82,77.42
+RFG,bioasq-resplit,3,78.99,78.13
+RFG,bioasq-resplit,5,79.35,78.94
+RFG,bioasq-resplit,7,79.53,78.8
+RFG,bioasq-resplit,10,78.97,78.36
+RFG,narrativeqa,1,69.93,68.82
+RFG,narrativeqa,3,77.27,76.0
+RFG,narrativeqa,5,79.33,78.4
+RFG,narrativeqa,7,80.69,79.35
+RFG,narrativeqa,10,81.19,80.38
+RFG,qasper,1,50.33,51.75
+RFG,qasper,3,57.41,58.57
+RFG,qasper,5,58.62,61.45
+RFG,qasper,7,60.5,62.09
+RFG,qasper,10,61.03,63.94
+RFG,telco-dpr,1,45.53,49.24
+RFG,telco-dpr,3,47.24,53.17
+RFG,telco-dpr,5,48.91,55.15
+RFG,telco-dpr,7,50.27,55.3
+RFG,telco-dpr,10,51.33,54.95
+Embeddings con contexto,bioasq-resplit,1,82.6,81.84
+Embeddings con contexto,bioasq-resplit,3,82.62,81.84
+Embeddings con contexto,bioasq-resplit,5,82.27,81.54
+Embeddings con contexto,bioasq-resplit,7,82.14,81.26
+Embeddings con contexto,bioasq-resplit,10,81.24,80.54
+Embeddings con contexto,narrativeqa,1,81.43,81.81
+Embeddings con contexto,narrativeqa,3,83.12,83.42
+Embeddings con contexto,narrativeqa,5,84.17,83.81
+Embeddings con contexto,narrativeqa,7,84.31,83.75
+Embeddings con contexto,narrativeqa,10,80.27,79.42
+Embeddings con contexto,qasper,1,54.77,57.63
+Embeddings con contexto,qasper,3,59.76,61.99
+Embeddings con contexto,qasper,5,60.25,62.03
+Embeddings con contexto,qasper,7,59.51,61.16
+Embeddings con contexto,qasper,10,57.03,59.35
+Embeddings con contexto,telco-dpr,1,67.57,70.75
+Embeddings con contexto,telco-dpr,3,70.01,73.18
+Embeddings con contexto,telco-dpr,5,71.48,73.19
+Embeddings con contexto,telco-dpr,7,71.13,73.88
+Embeddings con contexto,telco-dpr,10,70.36,72.67

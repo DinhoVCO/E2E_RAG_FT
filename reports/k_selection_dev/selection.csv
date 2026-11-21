@@ -1,0 +1,41 @@
+metodo,dataset,regla,k,ndcg10_test,perdida_vs_oracle
+RFG,bioasq-resplit,test-oracle (por dataset),5,78.94,0.0
+RFG,bioasq-resplit,dev (por dataset),7,78.8,-0.14
+RFG,bioasq-resplit,test-oracle (macro),10,78.36,-0.59
+RFG,bioasq-resplit,dev (macro),10,78.36,-0.59
+RFG,bioasq-resplit,lodo-test,10,78.36,-0.59
+RFG,narrativeqa,test-oracle (por dataset),10,80.38,0.0
+RFG,narrativeqa,dev (por dataset),10,80.38,0.0
+RFG,narrativeqa,test-oracle (macro),10,80.38,0.0
+RFG,narrativeqa,dev (macro),10,80.38,0.0
+RFG,narrativeqa,lodo-test,10,80.38,0.0
+RFG,qasper,test-oracle (por dataset),10,63.94,0.0
+RFG,qasper,dev (por dataset),10,63.94,0.0
+RFG,qasper,test-oracle (macro),10,63.94,0.0
+RFG,qasper,dev (macro),10,63.94,0.0
+RFG,qasper,lodo-test,10,63.94,0.0
+RFG,telco-dpr,test-oracle (por dataset),7,55.3,0.0
+RFG,telco-dpr,dev (por dataset),10,54.95,-0.35
+RFG,telco-dpr,test-oracle (macro),10,54.95,-0.35
+RFG,telco-dpr,dev (macro),10,54.95,-0.35
+RFG,telco-dpr,lodo-test,10,54.95,-0.35
+Embeddings con contexto,bioasq-resplit,test-oracle (por dataset),1,81.84,0.0
+Embeddings con contexto,bioasq-resplit,dev (por dataset),3,81.84,0.0
+Embeddings con contexto,bioasq-resplit,test-oracle (macro),5,81.54,-0.3
+Embeddings con contexto,bioasq-resplit,dev (macro),5,81.54,-0.3
+Embeddings con contexto,bioasq-resplit,lodo-test,5,81.54,-0.3
+Embeddings con contexto,narrativeqa,test-oracle (por dataset),5,83.81,0.0
+Embeddings con contexto,narrativeqa,dev (por dataset),7,83.75,-0.06
+Embeddings con contexto,narrativeqa,test-oracle (macro),5,83.81,0.0
+Embeddings con contexto,narrativeqa,dev (macro),5,83.81,0.0
+Embeddings con contexto,narrativeqa,lodo-test,3,83.42,-0.39
+Embeddings con contexto,qasper,test-oracle (por dataset),5,62.03,0.0
+Embeddings con contexto,qasper,dev (por dataset),5,62.03,0.0
+Embeddings con contexto,qasper,test-oracle (macro),5,62.03,0.0
+Embeddings con contexto,qasper,dev (macro),5,62.03,0.0
+Embeddings con contexto,qasper,lodo-test,7,61.16,-0.87
+Embeddings con contexto,telco-dpr,test-oracle (por dataset),7,73.88,0.0
+Embeddings con contexto,telco-dpr,dev (por dataset),5,73.19,-0.69
+Embeddings con contexto,telco-dpr,test-oracle (macro),5,73.19,-0.69
+Embeddings con contexto,telco-dpr,dev (macro),5,73.19,-0.69
+Embeddings con contexto,telco-dpr,lodo-test,5,73.19,-0.69
