@@ -194,8 +194,8 @@ Estado: **fuera de la versión final (decisión del autor, 2026-11-30)**. Los an
 ## Etapa 7 — Revisión final y entrega
 
 - [ ] **7.1** Compilar en Overleaf sin errores ni referencias rotas. En el servidor no hay LaTeX.
-- [ ] **7.2** Verificar que cada cifra del Resumo y Abstract coincide con las tablas.
-- [ ] **7.3** Recorrer la lista de 34 ítems de `observaciones.md` y marcar cada uno como corregido, documentado como limitación o trabajo futuro.
+- [x] **7.2** Verificar que cada cifra del Resumo y Abstract coincide con las tablas.
+- [x] **7.3** Recorrer la lista de 34 ítems de `observaciones.md` y marcar cada uno como corregido, documentado como limitación o trabajo futuro.
 - [ ] **7.4** Generar `ic-tese-v3-diff.tex` contra la etiqueta `tesis-original`, compilarlo en Overleaf y preparar una tabla de respuesta a la banca con observación, cambio realizado y página.
 - [ ] **7.5** Commit final en `fix/observaciones`.
 
