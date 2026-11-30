@@ -553,154 +553,188 @@ Acción sugerida: No se identificó una corrección adicional. Su intervención 
 A partir de todas las intervenciones, estas son las observaciones organizadas como una lista de tareas para corregir la disertación.
 Lista de seguimiento de correcciones
 Marca los puntos conforme los incorpores a la disertación.
-0 / 34
+31 / 34 (actualizado 2026-11-30)
 
 
 
 Introducción, resumen e hipótesis
-[ ] Revisar la formulación de la pregunta central para evitar presuponer mejoras.
+[x] Revisar la formulación de la pregunta central para evitar presuponer mejoras.
 Observación 1.1
+→ Corregido. Pregunta con "Em que medida" (Introducción, 2.1).
 
 
-[ ] Distinguir problemas motivadores de aspectos efectivamente evaluados, especialmente alucinaciones, veracidad factual y costos.
+[x] Distinguir problemas motivadores de aspectos efectivamente evaluados, especialmente alucinaciones, veracidad factual y costos.
 Observación 1.2
+→ Corregido. Párrafo de escopo, Resumo y Conclusión sin afirmar alucinaciones ni costos como resultado (1.2, 1.6, 2.3, 2.4).
 
 
-[ ] Aclarar que recuperador y generador se entrenan independientemente.
+[x] Aclarar que recuperador y generador se entrenan independientemente.
 Observación 1.3
+→ Corregido. Resumo, Introducción y método del cap. 4; el generador se entrenó con documentos del recuperador base (1.5, 2.2).
 
 
-[ ] Delimitar las afirmaciones de estado del arte a las contribuciones realmente comparadas.
+[x] Delimitar las afirmaciones de estado del arte a las contribuciones realmente comparadas.
 Observación 1.6
+→ Corregido. SOTA sustituido por la comparación medida con Query2Doc y HyDE (1.1).
 
 
-[ ] Agregar resultados cuantitativos representativos en el Resumo y el Abstract.
+[x] Agregar resultados cuantitativos representativos en el Resumo y el Abstract.
 Observación 2.1
+→ Corregido. Cifras de los cap. 4, 5 y 6 en Resumo y Abstract, verificadas contra las tablas (1.3, 7.2).
 
 
-[ ] Destacar E2E-RAGBench como contribución principal en el resumen.
+[x] Destacar E2E-RAGBench como contribución principal en el resumen.
 Observación 2.2
+→ Corregido. Frase sobre el benchmark, sus cuatro dominios y su publicación en Hugging Face (1.4).
 
 
 
 
 Benchmark y metodología
-[ ] Explicar la curaduría y procedencia de las anotaciones de relevancia del benchmark.
+[x] Explicar la curaduría y procedencia de las anotaciones de relevancia del benchmark.
 Observación 1.8
+→ Corregido. Cap. 3: anotaciones de los datasets originales, sin anotaciones nuevas (3.1).
 
 
-[ ] Justificar la selección de los modelos de la familia Qwen.
+[x] Justificar la selección de los modelos de la familia Qwen.
 Observación 1.9
+→ Corregido. Cap. 4: posición en MTEB, base común, licencia, LoRA y GPUs (3.3).
 
 
-[ ] Diferenciar la evidencia obtenida con distintas arquitecturas de la evaluación pendiente de embeddings contextuales.
+[x] Diferenciar la evidencia obtenida con distintas arquitecturas de la evaluación pendiente de embeddings contextuales.
 Observación 1.10
+→ Corregido. Discusión del cap. 6 y Limitaciones (3.12, 4.4).
 
 
-[ ] Explicar la motivación de la estrategia probabilística del 70%.
+[x] Explicar la motivación de la estrategia probabilística del 70%.
 Observación 1.11
+→ Corregido. Cap. 4: Li et al. (0 a 5) y RAFT (70 %) (3.4).
 
 
-[ ] Documentar las proporciones de contextos ausentes, relevantes y ruidosos, y sus limitaciones.
+[x] Documentar las proporciones de contextos ausentes, relevantes y ruidosos, y sus limitaciones.
 Observación 1.12
+→ Corregido y como limitación. Proporciones esperadas frente a efectivas en el cap. 4; ablación ausente en Limitaciones (3.5, 4.5).
 
 
-[ ] Justificar la elección de generar respuestas hipotéticas frente a otras expansiones, incluyendo resultados negativos.
+[x] Justificar la elección de generar respuestas hipotéticas frente a otras expansiones, incluyendo resultados negativos.
 Observación 2.3
+→ Corregido parcialmente. Cap. 5 cita la comparación documento frente a respuesta del artículo de KDIR; el resultado negativo de la reescritura no se incluyó por falta de datos (3.8).
 
 
-[ ] Explicar por qué se realizó el nuevo particionamiento de BioASQ-RAG.
+[x] Explicar por qué se realizó el nuevo particionamiento de BioASQ-RAG.
 Observación 2.4
+→ Corregido. Cap. 3: nDCG@10 de 91,69 en el test golden frente a 77,62 y 78,32 (3.2, 4.6).
 
 
-[ ] Justificar la recuperación Top-10 frente al uso de Top-5 en generación.
+[x] Justificar la recuperación Top-10 frente al uso de Top-5 en generación.
 Observación 2.5
+→ Corregido. Método y leyenda de la Figura 4.1 (3.6).
 
 
-[ ] Justificar el minibatch de 32 y documentar la limitación de memoria GPU.
+[x] Justificar el minibatch de 32 y documentar la limitación de memoria GPU.
 Observación 2.7
+→ Corregido. Cap. 4: mini-lote de codificación e hiperparámetros no optimizados; cap. 6: límite de memoria con dos GPUs (3.7, 3.11).
 
 
-[ ] Aclarar los distintos tamaños y funciones de los modelos Qwen.
+[x] Aclarar los distintos tamaños y funciones de los modelos Qwen.
 Observación 2.8
+→ Corregido. Cap. 4: 4B como recuperador y 8B como generador (3.3).
 
 
-[ ] Explicar la variación de cero a cinco pasagens durante la construcción del contexto.
+[x] Explicar la variación de cero a cinco pasagens durante la construcción del contexto.
 Observación 2.9
+→ Corregido. Cap. 6: un adaptador para dos estágios, top-5 del generador y ancla de 3.072 tokens (3.10).
 
 
-[ ] Aclarar el experimento limitado a K=7 por la ventana GPU de 24 horas.
+[x] Aclarar el experimento limitado a K=7 por la ventana GPU de 24 horas.
 Observación 2.11
+→ Corregido. Se completó k=10 en NarrativeQA-RAG; apéndice C, figura y análisis de k actualizados (3.9, 3.9b, 3.9c).
 
 
 
 
 Resultados, evaluación y limitaciones
-[ ] Documentar el sesgo potencial por seleccionar K sobre el conjunto de prueba.
+[x] Documentar el sesgo potencial por seleccionar K sobre el conjunto de prueba.
 Observación 1.4
+→ Corregido. k elegido en la partición de validación en los cap. 5 y 6; Limitaciones menciona el k único por dominio (3.9, 3.12b, 4.1).
 
 
-[ ] Explicitar que no hubo repetición de experimentos con múltiples semillas.
+[x] Explicitar que no hubo repetición de experimentos con múltiples semillas.
 Observación 1.5
+→ Como limitación. Cap. 5, cap. 6 y Limitaciones (4.2).
 
 
-[ ] Discutir las limitaciones de BLEU y ROUGE en respuestas cortas.
+[x] Discutir las limitaciones de BLEU y ROUGE en respuestas cortas.
 Observación 1.7
+→ Como limitación. Limitaciones, con respuestas cortas de NarrativeQA-RAG y Telco-DPR-RAG (4.3).
 
 
-[ ] Incorporar análisis pareados por consulta, si los resultados individuales están disponibles.
+[x] Incorporar análisis pareados por consulta, si los resultados individuales están disponibles.
 Observación 1.13
+→ Como trabajo futuro. Etapa 5 fuera de la versión final; análisis de errores por consulta en Perspectivas Futuras (4.9).
 
 
-[ ] Considerar una evaluación Oracle para separar las fuentes de error.
+[x] Considerar una evaluación Oracle para separar las fuentes de error.
 Observación 1.14
+→ Como trabajo futuro. Evaluación con contexto oráculo en Perspectivas Futuras (4.9).
 
 
-[ ] Agregar un análisis representativo de costos computacionales, si existen registros suficientes.
+[x] Agregar un análisis representativo de costos computacionales, si existen registros suficientes.
 Observación 2.6
+→ Como limitación y trabajo futuro. Párrafo existente de costo no medido y de latencia y memoria; Etapa 5 fuera de la versión final.
 
 
-[ ] Aplicar pruebas de significancia estadística adecuadas a las métricas reportadas.
+[x] Aplicar pruebas de significancia estadística adecuadas a las métricas reportadas.
 Observación 2.10
+→ Como limitación y trabajo futuro. Limitaciones y Perspectivas Futuras (4.2, 4.7); Etapa 5 fuera de la versión final.
 
 
 
 
 Trabajos futuros y difusión científica
-[ ] Evaluar K sobre validación o realizar calibración entre datasets.
+[x] Evaluar K sobre validación o realizar calibración entre datasets.
 Observación 1.4
+→ Corregido. Ya no es trabajo futuro: k se eligió en validación (3.9, 3.12b); k por dominio en Perspectivas Futuras (4.7).
 
 
-[ ] Repetir experimentos con distintas semillas y reportar variabilidad.
+[x] Repetir experimentos con distintas semillas y reportar variabilidad.
 Observación 1.5
+→ Como trabajo futuro (4.7).
 
 
-[ ] Probar embeddings contextuales con otras familias de modelos.
+[x] Probar embeddings contextuales con otras familias de modelos.
 Observación 1.10
+→ Como trabajo futuro (4.13).
 
 
-[ ] Estudiar proporciones controladas de contextos relevantes, ruidosos y ausentes.
+[x] Estudiar proporciones controladas de contextos relevantes, ruidosos y ausentes.
 Observación 1.12
+→ Como trabajo futuro (4.8).
 
 
-[ ] Profundizar en análisis pareados y evaluaciones Oracle.
+[x] Profundizar en análisis pareados y evaluaciones Oracle.
 Observación 1.13–1.14
+→ Como trabajo futuro (4.9).
 
 
 [ ] Evaluar selección dinámica de K y documentos mediante relevancia, diversidad y entropía.
 Observación 2.12
+→ Pendiente. El párrafo existente de k dinámico no menciona diversidad ni entropía; 4.10 fuera de esta versión.
 
 
 [ ] Investigar combinaciones inteligentes de recuperadores y generadores.
 Observación 2.13
+→ Pendiente. 4.11 fuera de esta versión.
 
 
 [ ] Realizar evaluaciones y aplicaciones en el dominio industrial de petróleo y gas.
 Observación 3.3
+→ Pendiente. 4.12 fuera de esta versión.
 
 
-[ ] Explorar publicaciones independientes sobre E2E-RAGBench y contribuciones todavía inéditas.
+[x] Explorar publicaciones independientes sobre E2E-RAGBench y contribuciones todavía inéditas.
 Observación 3.1–3.2
+→ Corregido. Publicaciones en preparación en Disseminação dos Resultados (4.14).
 
 
 
