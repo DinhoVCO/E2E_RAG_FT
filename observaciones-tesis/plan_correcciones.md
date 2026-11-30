@@ -136,6 +136,8 @@ Cada punto es una frase o un párrafo corto en el lugar donde se describe la dec
 
 ## Etapa 4 — Limitaciones y trabajos futuros (cap. 7, solo texto)
 
+Estado: **completada (2026-11-30)**, salvo 4.10 a 4.12, que quedan pendientes.
+
 Consolidar en `9_conclusions_and_future_work.tex` lo que hoy está disperso.
 
 ### Limitaciones (`:51`)
@@ -149,18 +151,20 @@ Consolidar en `9_conclusions_and_future_work.tex` lo que hoy está disperso.
 
 ### Perspectivas futuras (`:63`)
 
-- [ ] **4.7 [T]** Calibración de K en validación o leave-one-dataset-out, y múltiples semillas (Obs. 1.4 y 1.5).
-- [ ] **4.8 [T]** Ablación de proporciones de contexto relevante, ruidoso y ausente (Obs. 1.12).
-- [ ] **4.9 [T]** Evaluación Oracle completa y análisis de errores (Obs. 1.13 y 1.14), si no se hacen en la Etapa 5.
-- [ ] **4.10 [T]** Ampliar el párrafo de K dinámico con relevancia, diversidad, redundancia y entropía, como MMR (Obs. 2.12).
-- [ ] **4.11 [T]** Combinación o selección adaptativa de múltiples recuperadores y generadores (Obs. 2.13).
-- [ ] **4.12 [T]** Aplicación al dominio de petróleo y gas (Obs. 3.3).
-- [ ] **4.13 [T]** Embeddings cientes de contexto con otras familias (Obs. 1.10).
-- [ ] **4.14 [T]** En "Disseminação dos Resultados" (`:34`), mencionar publicaciones previstas sobre E2E-RAGBench y el cap. 6 (Obs. 3.1 y 3.2).
+- [x] **4.7 [T]** Calibración de K en validación o leave-one-dataset-out, y múltiples semillas (Obs. 1.4 y 1.5).
+- [x] **4.8 [T]** Ablación de proporciones de contexto relevante, ruidoso y ausente (Obs. 1.12).
+- [x] **4.9 [T]** Evaluación Oracle completa y análisis de errores (Obs. 1.13 y 1.14), si no se hacen en la Etapa 5.
+- [ ] *(pendiente, fuera de esta versión, 2026-11-30)* **4.10 [T]** Ampliar el párrafo de K dinámico con relevancia, diversidad, redundancia y entropía, como MMR (Obs. 2.12).
+- [ ] *(pendiente, fuera de esta versión, 2026-11-30)* **4.11 [T]** Combinación o selección adaptativa de múltiples recuperadores y generadores (Obs. 2.13).
+- [ ] *(pendiente, fuera de esta versión, 2026-11-30)* **4.12 [T]** Aplicación al dominio de petróleo y gas (Obs. 3.3).
+- [x] **4.13 [T]** Embeddings cientes de contexto con otras familias (Obs. 1.10).
+- [x] **4.14 [T]** En "Disseminação dos Resultados" (`:34`), mencionar publicaciones previstas sobre E2E-RAGBench y el cap. 6 (Obs. 3.1 y 3.2).
 
 ---
 
 ## Etapa 5 — Análisis con datos ya medidos (scripts, sin reentrenar)
+
+Estado: **fuera de la versión final (decisión del autor, 2026-11-30)**. Los análisis quedan como trabajo futuro en la Etapa 4.
 
 Prioridad media. Cada análisis produce una tabla compacta que va a un apéndice nuevo. En el cuerpo solo se añade una frase de referencia. Los scripts quedan en `scripts/evaluation/analysis/` y las salidas en `results/analysis/`.
 
@@ -177,6 +181,8 @@ Prioridad media. Cada análisis produce una tabla compacta que va a un apéndice
 ---
 
 ## Etapa 6 — Integración de los resultados nuevos en el texto
+
+Estado: **fuera de la versión final (decisión del autor, 2026-11-30)**. Los análisis quedan como trabajo futuro en la Etapa 4.
 
 - [ ] **6.1 [T]** Reemplazar en los cap. 5 y 6 "não foram realizados testes de significância" por el resultado de 5.3 y 5.4.
 - [ ] **6.2 [T]** Añadir una frase en Limitaciones con el sesgo cuantificado de K (5.2).
@@ -217,7 +223,7 @@ Prioridad media. Cada análisis produce una tabla compacta que va a un apéndice
 
 ## Decisiones pendientes para ti
 
-1. ¿Las Etapas 5 y 6 entran en la versión final o quedan solo como trabajo futuro?
-2. ¿Se ejecuta el Oracle completo (5.7) o basta la versión estratificada (5.6)?
+1. ~~¿Las Etapas 5 y 6 entran en la versión final?~~ No. Quedan como trabajo futuro (2026-11-30).
+2. ~~¿Se ejecuta el Oracle completo (5.7)?~~ No. Queda como trabajo futuro en 4.9 (2026-11-30).
 3. ¿Tienes la referencia exacta del trabajo de in-context embeddings que inspiró el 70 %, y la tabla del estudio de batch del artículo SBBD?
 4. ¿Dónde está la evidencia del nDCG ≈ 0,98 en el test golden original de BioASQ?
